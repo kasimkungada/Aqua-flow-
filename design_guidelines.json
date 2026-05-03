@@ -1,0 +1,109 @@
+{
+  "theme": "Light Theme",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) adapted for Dashboard Utility",
+  "branding": {
+    "name": "AquaFlow",
+    "primary_color": "#0284C7",
+    "emotional_tone": "Clear, Reliable, Efficient, Accessible",
+    "design_freedom": "Functional Beauty - Focus on clarity and ease of use for non-tech owners"
+  },
+  "colors": {
+    "background": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "primary": "#0284C7",
+    "primary_hover": "#0369A1",
+    "text_main": "#0F172A",
+    "text_muted": "#64748B",
+    "border": "#E2E8F0",
+    "status": {
+      "success": "#10B981",
+      "success_bg": "#D1FAE5",
+      "warning": "#F59E0B",
+      "warning_bg": "#FEF3C7",
+      "danger": "#EF4444",
+      "danger_bg": "#FEE2E2",
+      "info": "#3B82F6",
+      "info_bg": "#DBEAFE"
+    }
+  },
+  "typography": {
+    "strategy": "Soft Utility",
+    "fonts": {
+      "heading": "Outfit, sans-serif",
+      "body": "Manrope, sans-serif"
+    },
+    "scale": {
+      "h1": "text-3xl sm:text-4xl tracking-tight font-bold text-slate-900",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-semibold text-slate-900",
+      "h3": "text-xl sm:text-2xl font-semibold text-slate-800",
+      "h4": "text-lg font-medium text-slate-800",
+      "body": "text-base text-slate-600 leading-relaxed",
+      "small": "text-sm text-slate-500",
+      "label": "text-xs font-bold uppercase tracking-wider text-slate-500"
+    }
+  },
+  "layout": {
+    "spacing_system": "Generous Spacing (Tailwind Scale)",
+    "grid_strategy": "Control Room Grid (Dashboard)",
+    "patterns": {
+      "overview_cards": "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6",
+      "main_content": "grid-cols-1 lg:grid-cols-3 gap-6",
+      "sidebar": "w-64 border-r border-slate-200 bg-white"
+    },
+    "surfaces": {
+      "dashboard_cards": "bg-white border border-slate-200 rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow",
+      "tables": "bg-white border border-slate-200 rounded-xl overflow-hidden",
+      "header": "bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50 h-16"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-sky-600 text-white hover:bg-sky-700 hover:text-white rounded-lg px-4 py-2 font-medium transition-colors focus:ring-2 focus:ring-sky-300 focus:outline-none",
+      "secondary": "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 rounded-lg px-4 py-2 font-medium transition-colors"
+    },
+    "forms": "Use Shadcn Form, Input, Select components. Labels must include Hindi translation where helpful (e.g., 'Customer Name / नाम').",
+    "tables": "Use crisp borders, alternating row colors (bg-slate-50 for even rows), sticky header.",
+    "badges": "Rounded-full px-2.5 py-0.5 text-xs font-semibold"
+  },
+  "icons_and_assets": {
+    "icon_library": "@phosphor-icons/react",
+    "icon_style": "Regular or Duotone weight",
+    "image_urls": [
+      {
+        "url": "https://images.unsplash.com/photo-1606192158748-22d0e32054a4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzV8MHwxfHNlYXJjaHwyfHx3YXRlciUyMGRlbGl2ZXJ5JTIwamFyJTIwcHVyZSUyMHdhdGVyfGVufDB8fHx8MTc3Nzc4MzkzNnww&ixlib=rb-4.1.0&q=85",
+        "category": "login_background",
+        "description": "Background image for the admin login page to set context."
+      }
+    ]
+  },
+  "bilingual_mapping": {
+    "Dashboard": "Dashboard (डैशबोर्ड)",
+    "Orders": "Orders (ऑर्डर)",
+    "Customers": "Customers (ग्राहक)",
+    "Deliveries": "Deliveries (वितरण)",
+    "Payments": "Payments (खाता)",
+    "Inventory": "Inventory (स्टॉक)",
+    "Delivery Boy": "Delivery Staff (डिलीवरी वाले)",
+    "Pending": "Pending (बाकी)",
+    "Delivered": "Delivered (पूरा हुआ)",
+    "Khata": "Khata (बहीखाता)"
+  },
+  "motion_and_interactions": {
+    "hover_states": "All interactive elements must have clear hover states.",
+    "transitions": "Use transition-all duration-200 ease-in-out for buttons and cards.",
+    "focus_states": "Keyboard navigation must have ring-2 ring-sky-500 offset-2."
+  },
+  "accessibility_and_testing": {
+    "data_testid": "All buttons, inputs, links, and key elements MUST have descriptive data-testid attributes (e.g., 'login-submit-button', 'sidebar-nav-orders').",
+    "contrast": "Ensure text contrast meets APCA/WCAG standards. Do not use light grey text on white."
+  },
+  "instructions_to_main_agent": [
+    "Build a robust Admin Dashboard using React.js and Tailwind CSS.",
+    "Install and use @phosphor-icons/react for icons.",
+    "Use Shadcn UI components for Tables, Cards, Dialogs, Selects, and Tabs.",
+    "The UI must be extremely clean, high contrast, and simple. The target users are Indian business owners who might not be highly tech-savvy.",
+    "Include dual language (English + Hindi) in labels to make it accessible (e.g., 'Payments (खाता)').",
+    "Ensure mobile responsiveness, particularly for the order tracking and delivery boy management sections.",
+    "Implement the layout with a fixed sidebar (collapsible on mobile) and a main content area with a bento-style grid for stats."
+  ]
+}
