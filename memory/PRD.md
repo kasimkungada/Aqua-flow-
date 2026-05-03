@@ -1,0 +1,47 @@
+# AquaFlow — Water Delivery Management (Admin)
+
+## Problem Statement
+Full-stack water delivery management app for the Indian market. Admin-facing
+dashboard to manage customers, orders, deliveries, delivery staff, payments
+(khata), and jar inventory. Bilingual (English + Hindi) labels where helpful.
+
+## Architecture
+- Frontend: React (CRA + craco), Tailwind, Shadcn UI, lucide-react, sonner
+- Backend: FastAPI + Motor (MongoDB async)
+- Auth: JWT (HS256) with Bearer token in Authorization header, stored in localStorage key `aquaflow_token`
+- DB: MongoDB (single DB `aquaflow_db`) with string UUIDs as `id` field
+- Routing: `/api/*` behind Kubernetes ingress → backend port 8001
+
+## User Personas
+- Indian small/mid water-jar supplier owner (primary admin)
+
+## Core Requirements
+1. Admin dashboard: overview cards, recent orders, 7-day delivery trend, khata & inventory summary
+2. Customer CRUD + search + per-customer balance due
+3. Orders: create, filter by status, assign delivery boy, dispatch, mark delivered (auto inventory update + timestamp)
+4. Delivery Staff CRUD + active toggle
+5. Payments: record cash/online, decrement customer balance, cumulative update of order payment_status
+6. Inventory: full/empty jars, low-stock threshold + alert
+
+## Implemented (2026-02-03)
+- JWT auth (login, me, logout) + idempotent admin seed
+- Demo seed: 8 customers, 4 delivery boys, 24 orders (mixed statuses), payments, inventory
+- Full CRUD + dashboard aggregates
+- Bilingual EN/HI labels across UI
+- Mobile-responsive (sidebar drawer on mobile)
+- Bug fix: cumulative payment_status aggregation (2026-02-03)
+
+## Backlog (next)
+- P1: Order history on customer detail page (API exists, UI pending)
+- P1: Auto-generate recurring orders (daily/weekly) via a scheduled job
+- P2: WhatsApp/SMS notifications on dispatch/delivery (Twilio / WhatsApp Cloud API)
+- P2: Export monthly revenue report as PDF/CSV
+- P2: Multi-admin accounts + roles (admin vs staff)
+- P2: Customer-facing order placement portal
+
+## Test Credentials
+See `/app/memory/test_credentials.md`.
+
+## Known Limitations
+- Recurring schedule setting is stored on customer but jobs are not auto-run yet
+- No WhatsApp/SMS integration (per user choice)
