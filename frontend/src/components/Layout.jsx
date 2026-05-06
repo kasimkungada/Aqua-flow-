@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Truck, Wallet, Package, UserRound,
-  LogOut, Droplets, Menu, X,
+  LogOut, Droplets, Menu, X, BarChart3,
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
@@ -15,6 +15,7 @@ const NAV = [
   { to: "/delivery-boys", label: "Delivery Staff", hindi: "डिलीवरी वाले", icon: UserRound, testId: "nav-delivery-boys" },
   { to: "/payments", label: "Payments", hindi: "खाता", icon: Wallet, testId: "nav-payments" },
   { to: "/inventory", label: "Inventory", hindi: "स्टॉक", icon: Package, testId: "nav-inventory" },
+  { to: "/reports", label: "Reports", hindi: "रिपोर्ट", icon: BarChart3, testId: "nav-reports" },
 ];
 
 export default function Layout({ children }) {

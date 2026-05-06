@@ -25,11 +25,14 @@ dashboard to manage customers, orders, deliveries, delivery staff, payments
 
 ## Implemented (2026-02-03)
 - JWT auth (login, me, logout) + idempotent admin seed
-- Demo seed: 8 customers, 4 delivery boys, 24 orders (mixed statuses), payments, inventory
 - Full CRUD + dashboard aggregates
 - Bilingual EN/HI labels across UI
 - Mobile-responsive (sidebar drawer on mobile)
 - Bug fix: cumulative payment_status aggregation (2026-02-03)
+
+## Updated (2026-02-06)
+- Removed demo seed data and disabled seed_demo on startup (clean app, ready for real customers)
+- Added Reports page with 3 tabs (Daily, Weekly, Monthly) including metrics cards, bar + line charts (recharts), top-customer and best-staff tables, and PDF export via browser print
 
 ## Backlog (next)
 - P1: Order history on customer detail page (API exists, UI pending)

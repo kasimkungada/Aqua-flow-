@@ -13,6 +13,7 @@ import Deliveries from "@/pages/Deliveries";
 import DeliveryBoys from "@/pages/DeliveryBoys";
 import Payments from "@/pages/Payments";
 import Inventory from "@/pages/Inventory";
+import Reports from "@/pages/Reports";
 
 const Protected = ({ children }) => (
   <ProtectedRoute>
@@ -34,6 +35,7 @@ function App() {
             <Route path="/delivery-boys" element={<Protected><DeliveryBoys /></Protected>} />
             <Route path="/payments" element={<Protected><Payments /></Protected>} />
             <Route path="/inventory" element={<Protected><Inventory /></Protected>} />
+            <Route path="/reports" element={<Protected><Reports /></Protected>} />
           </Routes>
           <Toaster richColors position="top-right" />
         </BrowserRouter>
