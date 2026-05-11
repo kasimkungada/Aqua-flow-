@@ -161,3 +161,27 @@ class Inventory(BaseModel):
     empty_jars: int = 0
     low_stock_threshold: int = 20
     updated_at: str = Field(default_factory=now_iso)
+
+
+
+# ---------- Khata ----------
+class KhataEntryUpsert(BaseModel):
+    year: int
+    month: int
+    day: int
+    jars_delivered: int = 0
+    jars_returned: int = 0
+    notes: str = ""
+
+
+class KhataEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=new_id)
+    customer_id: str
+    year: int
+    month: int
+    day: int
+    jars_delivered: int = 0
+    jars_returned: int = 0
+    notes: str = ""
+    updated_at: str = Field(default_factory=now_iso)

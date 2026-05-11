@@ -34,6 +34,13 @@ dashboard to manage customers, orders, deliveries, delivery staff, payments
 - Removed demo seed data and disabled seed_demo on startup (clean app, ready for real customers)
 - Added Reports page with 3 tabs (Daily, Weekly, Monthly) including metrics cards, bar + line charts (recharts), top-customer and best-staff tables, and PDF export via browser print
 
+## Updated (2026-02-11)
+- Added Customer Detail page at `/customers/:id` with 3 tabs: Monthly Khata, Orders, Profile
+- New backend endpoints `GET/PUT /api/customers/{id}/khata` backed by `khata_entries` collection
+- Monthly Khata: month/year picker, 31-row editable table (jars delivered/returned/notes), running balance jars, footer summary (total jars, month amount, previous due, grand total due), Download PDF (print) + Share on WhatsApp (`wa.me`)
+- Tri-lingual labels (English / हिंदी / ગુજરાતી) across the khata feature
+- Customer rows in the list are now clickable links to the detail page
+
 ## Backlog (next)
 - P1: Order history on customer detail page (API exists, UI pending)
 - P1: Auto-generate recurring orders (daily/weekly) via a scheduled job

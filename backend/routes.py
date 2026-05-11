@@ -9,6 +9,7 @@ from models import (
     Order, OrderCreate, OrderUpdate,
     Payment, PaymentCreate,
     Inventory, InventoryUpdate,
+    KhataEntry, KhataEntryUpsert,
     new_id, now_iso,
 )
 from auth import get_current_user
@@ -374,3 +375,154 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
         "recent_orders": recent,
         "trend": trend,
     }
+
+
+# ---------------- Khata (Monthly Ledger) ----------------
+import calendar
+
+
+def _month_bounds(year: int, month: int):
+    start = datetime(year, month, 1, tzinfo=timezone.utc).isoformat()
+    if month == 12:
+        end = datetime(year + 1, 1, 1, tzinfo=timezone.utc).isoformat()
+    else:
+        end = datetime(year, month + 1, 1, tzinfo=timezone.utc).isoformat()
+    return start, end
+
+
+@router.get("/customers/{customer_id}/khata")
+async def get_khata(
+    customer_id: str,
+    year: int,
+    month: int,
+    request: Request,
+    _=Depends(get_current_user),
+):
+    if month < 1 or month > 12:
+        raise HTTPException(400, "Invalid month")
+    db = db_of(request)
+    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(404, "Customer not found")
+
+    days_in_month = calendar.monthrange(year, month)[1]
+    price = customer.get("price_per_jar", 40.0)
+
+    # Fetch entries
+    cursor = db.khata_entries.find(
+        {"customer_id": customer_id, "year": year, "month": month}, {"_id": 0}
+    )
+    by_day = {}
+    async for e in cursor:
+        by_day[e["day"]] = e
+
+    entries = []
+    total_delivered = 0
+    total_returned = 0
+    running_balance = 0  # in jars (delivered - returned cumulative within month)
+    for d in range(1, days_in_month + 1):
+        e = by_day.get(d, {})
+        jd = int(e.get("jars_delivered", 0) or 0)
+        jr = int(e.get("jars_returned", 0) or 0)
+        running_balance += (jd - jr)
+        total_delivered += jd
+        total_returned += jr
+        entries.append({
+            "day": d,
+            "jars_delivered": jd,
+            "jars_returned": jr,
+            "balance_jars": running_balance,
+            "notes": e.get("notes", ""),
+        })
+
+    month_amount = round(total_delivered * price, 2)
+
+    # Previous due: sum of all prior khata months × current price minus payments made before month_start
+    month_start, month_end = _month_bounds(year, month)
+    prev_pipeline = [
+        {"$match": {
+            "customer_id": customer_id,
+            "$or": [
+                {"year": {"$lt": year}},
+                {"$and": [{"year": year}, {"month": {"$lt": month}}]},
+            ],
+        }},
+        {"$group": {"_id": None, "delivered": {"$sum": "$jars_delivered"}}},
+    ]
+    pdocs = await db.khata_entries.aggregate(prev_pipeline).to_list(1)
+    prev_jars = pdocs[0]["delivered"] if pdocs else 0
+    prev_amount = round(prev_jars * price, 2)
+
+    prev_payments_pipeline = [
+        {"$match": {"customer_id": customer_id, "created_at": {"$lt": month_start}}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]
+    prev_pay_docs = await db.payments.aggregate(prev_payments_pipeline).to_list(1)
+    prev_payments = prev_pay_docs[0]["total"] if prev_pay_docs else 0
+    prev_due = round(prev_amount - prev_payments, 2)
+
+    # Payments in this month
+    mp_pipeline = [
+        {"$match": {"customer_id": customer_id, "created_at": {"$gte": month_start, "$lt": month_end}}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]
+    mp_docs = await db.payments.aggregate(mp_pipeline).to_list(1)
+    month_payments = mp_docs[0]["total"] if mp_docs else 0
+
+    grand_total = round(prev_due + month_amount - month_payments, 2)
+
+    return {
+        "customer": customer,
+        "year": year,
+        "month": month,
+        "days_in_month": days_in_month,
+        "price_per_jar": price,
+        "entries": entries,
+        "total_jars_delivered": total_delivered,
+        "total_jars_returned": total_returned,
+        "month_amount": month_amount,
+        "month_payments": round(month_payments, 2),
+        "previous_due": prev_due,
+        "grand_total_due": grand_total,
+    }
+
+
+@router.put("/customers/{customer_id}/khata")
+async def upsert_khata(
+    customer_id: str,
+    payload: KhataEntryUpsert,
+    request: Request,
+    _=Depends(get_current_user),
+):
+    db = db_of(request)
+    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(404, "Customer not found")
+    if payload.month < 1 or payload.month > 12:
+        raise HTTPException(400, "Invalid month")
+    days_in_month = calendar.monthrange(payload.year, payload.month)[1]
+    if payload.day < 1 or payload.day > days_in_month:
+        raise HTTPException(400, "Invalid day for given month")
+
+    key = {
+        "customer_id": customer_id,
+        "year": payload.year,
+        "month": payload.month,
+        "day": payload.day,
+    }
+    update = {
+        **key,
+        "jars_delivered": max(0, payload.jars_delivered),
+        "jars_returned": max(0, payload.jars_returned),
+        "notes": payload.notes or "",
+        "updated_at": now_iso(),
+    }
+    existing = await db.khata_entries.find_one(key, {"_id": 0})
+    if existing:
+        await db.khata_entries.update_one(key, {"$set": update})
+    else:
+        update["id"] = new_id()
+        await db.khata_entries.insert_one(update)
+    saved = await db.khata_entries.find_one(key, {"_id": 0})
+    return saved
+

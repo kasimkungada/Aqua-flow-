@@ -8,6 +8,7 @@ import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import Customers from "@/pages/Customers";
+import CustomerDetail from "@/pages/CustomerDetail";
 import Orders from "@/pages/Orders";
 import Deliveries from "@/pages/Deliveries";
 import DeliveryBoys from "@/pages/DeliveryBoys";
@@ -30,6 +31,7 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Protected><Dashboard /></Protected>} />
             <Route path="/customers" element={<Protected><Customers /></Protected>} />
+            <Route path="/customers/:id" element={<Protected><CustomerDetail /></Protected>} />
             <Route path="/orders" element={<Protected><Orders /></Protected>} />
             <Route path="/deliveries" element={<Protected><Deliveries /></Protected>} />
             <Route path="/delivery-boys" element={<Protected><DeliveryBoys /></Protected>} />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, Phone, MapPin } from "lucide-react";
 import { api, inr, formatApiError } from "../lib/api";
 import { Button } from "../components/ui/button";
@@ -198,7 +199,10 @@ export default function Customers() {
               {rows.map((c) => (
                 <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50/50">
                   <td className="px-5 py-3">
-                    <div className="font-medium text-slate-900">{c.name}</div>
+                    <Link to={`/customers/${c.id}`} className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
+                      data-testid={`open-customer-${c.id}`}>
+                      {c.name}
+                    </Link>
                     <div className="text-xs text-slate-500 flex items-center gap-1">
                       <MapPin className="h-3 w-3" /> {c.address}
                     </div>
