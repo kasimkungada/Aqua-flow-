@@ -10,6 +10,7 @@ from models import (
     Payment, PaymentCreate,
     Inventory, InventoryUpdate,
     KhataEntry, KhataEntryUpsert,
+    BusinessProfile, BusinessProfileUpsert,
     new_id, now_iso,
 )
 from auth import get_current_user
@@ -526,3 +527,34 @@ async def upsert_khata(
     saved = await db.khata_entries.find_one(key, {"_id": 0})
     return saved
 
+
+
+# ---------------- Business Profile ----------------
+LOGO_MAX_BYTES = 1_500_000  # ~1.5 MB after base64 encoding
+
+
+@router.get("/business")
+async def get_business(request: Request, _=Depends(get_current_user)):
+    db = db_of(request)
+    doc = await db.business_profile.find_one({"_id": "singleton"})
+    if not doc:
+        return None
+    doc.pop("_id", None)
+    return doc
+
+
+@router.put("/business")
+async def upsert_business(
+    payload: BusinessProfileUpsert,
+    request: Request,
+    _=Depends(get_current_user),
+):
+    if payload.logo_data_url and len(payload.logo_data_url) > LOGO_MAX_BYTES:
+        raise HTTPException(400, "Logo too large (max ~1MB)")
+    db = db_of(request)
+    profile = BusinessProfile(**payload.model_dump())
+    doc = profile.model_dump()
+    await db.business_profile.update_one(
+        {"_id": "singleton"}, {"$set": doc}, upsert=True
+    )
+    return doc

@@ -1,10 +1,11 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Truck, Wallet, Package, UserRound,
-  LogOut, Droplets, Menu, X, BarChart3,
+  LogOut, Droplets, Menu, X, BarChart3, Settings,
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useBusiness } from "../context/BusinessContext";
 import { Button } from "./ui/button";
 
 const NAV = [
@@ -16,12 +17,17 @@ const NAV = [
   { to: "/payments", label: "Payments", hindi: "खाता", icon: Wallet, testId: "nav-payments" },
   { to: "/inventory", label: "Inventory", hindi: "स्टॉक", icon: Package, testId: "nav-inventory" },
   { to: "/reports", label: "Reports", hindi: "रिपोर्ट", icon: BarChart3, testId: "nav-reports" },
+  { to: "/settings", label: "Business Settings", hindi: "सेटिंग्स", icon: Settings, testId: "nav-settings" },
 ];
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
+  const { business } = useBusiness();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+
+  const brandName = business?.business_name || "AquaFlow";
+  const brandLogo = business?.logo_data_url;
 
   const handleLogout = async () => {
     await logout();
@@ -30,13 +36,17 @@ export default function Layout({ children }) {
 
   const SidebarContent = () => (
     <>
-      <div className="h-16 flex items-center gap-2 px-6 border-b border-slate-200">
-        <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
-          <Droplets className="h-5 w-5" />
+      <div className="h-16 flex items-center gap-2 px-5 border-b border-slate-200">
+        <div className="h-10 w-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm overflow-hidden">
+          {brandLogo ? (
+            <img src={brandLogo} alt="logo" className="h-full w-full object-cover" />
+          ) : (
+            <Droplets className="h-5 w-5" />
+          )}
         </div>
-        <div>
-          <div className="font-heading font-bold text-slate-900 leading-tight">AquaFlow</div>
-          <div className="text-[11px] uppercase tracking-wider text-slate-500">Water Delivery</div>
+        <div className="min-w-0">
+          <div className="font-heading font-bold text-slate-900 leading-tight truncate max-w-[150px]" data-testid="brand-name">{brandName}</div>
+          <div className="text-[11px] uppercase tracking-wider text-slate-500">{business?.city ? business.city : "Water Delivery"}</div>
         </div>
       </div>
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
@@ -93,10 +103,10 @@ export default function Layout({ children }) {
       {/* Mobile top bar */}
       <div className="lg:hidden sticky top-0 z-40 h-14 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center justify-between px-4">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-sky-600 text-white flex items-center justify-center">
-            <Droplets className="h-4 w-4" />
+          <div className="h-8 w-8 rounded-lg bg-sky-600 text-white flex items-center justify-center overflow-hidden">
+            {brandLogo ? <img src={brandLogo} alt="logo" className="h-full w-full object-cover" /> : <Droplets className="h-4 w-4" />}
           </div>
-          <span className="font-heading font-bold">AquaFlow</span>
+          <span className="font-heading font-bold truncate max-w-[180px]">{brandName}</span>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setOpen(true)} data-testid="open-sidebar-button">
           <Menu className="h-5 w-5" />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Phone, MapPin } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Phone, MapPin, Share2 } from "lucide-react";
 import { api, inr, formatApiError } from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -12,6 +12,8 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../components/ui/select";
+import { useBusiness } from "../context/BusinessContext";
+import { paymentReminderMessage, openWhatsApp } from "../lib/whatsapp";
 import { toast } from "sonner";
 
 const EMPTY = {
@@ -20,6 +22,8 @@ const EMPTY = {
 };
 
 export default function Customers() {
+  const { business } = useBusiness();
+  const businessName = business?.business_name || "AquaFlow";
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
@@ -44,7 +48,14 @@ export default function Customers() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const openNew = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
+  const openNew = () => {
+    setEditing(null);
+    setForm({
+      ...EMPTY,
+      price_per_jar: business?.default_price_per_jar ?? 40,
+    });
+    setOpen(true);
+  };
   const openEdit = (c) => {
     setEditing(c);
     setForm({
@@ -219,6 +230,13 @@ export default function Customers() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex gap-2 justify-end">
+                      {c.balance_due > 0 && (
+                        <Button size="sm" variant="outline" onClick={() => sendReminder(c)}
+                          className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                          data-testid={`remind-customer-${c.id}`}>
+                          <Share2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                       <Button size="sm" variant="outline" onClick={() => openEdit(c)}
                         data-testid={`edit-customer-${c.id}`}>
                         <Pencil className="h-3.5 w-3.5" />

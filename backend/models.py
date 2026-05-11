@@ -185,3 +185,25 @@ class KhataEntry(BaseModel):
     jars_returned: int = 0
     notes: str = ""
     updated_at: str = Field(default_factory=now_iso)
+
+
+
+# ---------- Business Profile ----------
+class BusinessProfileUpsert(BaseModel):
+    business_name: str
+    owner_name: str
+    phone: str
+    city: str
+    default_price_per_jar: float = 40.0
+    logo_data_url: Optional[str] = None  # data:image/...;base64,...
+
+
+class BusinessProfile(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    business_name: str
+    owner_name: str
+    phone: str
+    city: str
+    default_price_per_jar: float = 40.0
+    logo_data_url: Optional[str] = None
+    updated_at: str = Field(default_factory=now_iso)

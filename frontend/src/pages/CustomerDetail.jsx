@@ -13,6 +13,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../components/ui/select";
 import StatusBadge from "../components/StatusBadge";
+import { useBusiness } from "../context/BusinessContext";
+import { billMessage, openWhatsApp } from "../lib/whatsapp";
 import { toast } from "sonner";
 
 const MONTHS = [
@@ -38,31 +40,22 @@ function L({ en, hi, gu }) {
   );
 }
 
-function buildWhatsAppText(c, data, monthLabel) {
-  const lines = [
-    `*AquaFlow Khata — ${c.name}*`,
-    `${monthLabel} | ${c.phone}`,
-    ``,
-    `Total Jars / कुल बोतल / કુલ બોટલ: ${data.total_jars_delivered}`,
-    `Rate / दर / ભાવ: ${inr(data.price_per_jar)}`,
-    `This Month / इस माह / આ મહિને: ${inr(data.month_amount)}`,
-    `Previous Due / पिछला बकाया / આગળા બાકી: ${inr(data.previous_due)}`,
-    `Paid this month / भुगतान / ચૂકવેલ: ${inr(data.month_payments)}`,
-    `*Grand Total Due / कुल बकाया / કુલ બાકી: ${inr(data.grand_total_due)}*`,
-    ``,
-    `— sent via AquaFlow`,
-  ];
-  return encodeURIComponent(lines.join("\n"));
-}
-
-function normalisePhone(raw) {
-  const digits = (raw || "").replace(/\D/g, "");
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length === 12 && digits.startsWith("91")) return digits;
-  return digits;
+function buildWhatsAppText(c, data, monthLabel, businessName) {
+  const msg = billMessage({
+    businessName,
+    customerName: c.name,
+    monthLabel,
+    totalJars: data.total_jars_delivered,
+    monthAmount: data.month_amount,
+    prevDue: data.previous_due,
+    grandTotal: data.grand_total_due,
+  });
+  return msg;
 }
 
 function KhataTab({ customer }) {
+  const { business } = useBusiness();
+  const businessName = business?.business_name || "AquaFlow";
   const today = new Date();
   const [year, setYear] = useState(today.getUTCFullYear());
   const [month, setMonth] = useState(today.getUTCMonth() + 1);
@@ -131,10 +124,8 @@ function KhataTab({ customer }) {
   const downloadPDF = () => window.print();
   const waShare = () => {
     if (!data) return;
-    const phone = normalisePhone(customer.phone);
-    if (!phone) return toast.error("Phone number missing");
-    const text = buildWhatsAppText(customer, data, monthLabel);
-    window.open(`https://wa.me/${phone}?text=${text}`, "_blank");
+    const text = buildWhatsAppText(customer, data, monthLabel, businessName);
+    if (!openWhatsApp(customer.phone, text)) toast.error("Phone number missing");
   };
 
   if (loading || !data) {
@@ -193,10 +184,15 @@ function KhataTab({ customer }) {
       {/* Printable area */}
       <Card className="print-area p-0 bg-white border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between flex-wrap gap-3">
-          <div>
-            <div className="font-heading text-2xl font-bold text-slate-900">AquaFlow Khata</div>
-            <div className="text-xs text-slate-500">
-              बही खाता / બહીખાતું — {monthLabel}
+          <div className="flex items-start gap-3">
+            {business?.logo_data_url && (
+              <img src={business.logo_data_url} alt="logo" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
+            )}
+            <div>
+              <div className="font-heading text-2xl font-bold text-slate-900">{businessName} Khata</div>
+              <div className="text-xs text-slate-500">
+                बही खाता / બહીખાતું — {monthLabel}
+              </div>
             </div>
           </div>
           <div className="text-right text-sm">

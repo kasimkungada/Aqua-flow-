@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Truck, MapPin, Phone } from "lucide-react";
+import { CheckCircle2, Truck, MapPin, Phone, Share2 } from "lucide-react";
 import { api, inr, formatApiError } from "../lib/api";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -7,9 +7,13 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../components/ui/select";
 import StatusBadge from "../components/StatusBadge";
+import { useBusiness } from "../context/BusinessContext";
+import { deliveryConfirmMessage, openWhatsApp } from "../lib/whatsapp";
 import { toast } from "sonner";
 
 export default function Deliveries() {
+  const { business } = useBusiness();
+  const businessName = business?.business_name || "AquaFlow";
   const [orders, setOrders] = useState([]);
   const [boys, setBoys] = useState([]);
   const [boyFilter, setBoyFilter] = useState("all");
@@ -41,6 +45,16 @@ export default function Deliveries() {
     } catch (e) {
       toast.error(formatApiError(e));
     }
+  };
+
+  const sendWaConfirm = (o) => {
+    const text = deliveryConfirmMessage({
+      businessName,
+      customerName: o.customer_name,
+      jars: o.jar_quantity,
+      amount: o.total_amount,
+    });
+    if (!openWhatsApp(o.customer_phone, text)) toast.error("Phone number missing");
   };
 
   const dispatch = async (o) => {
