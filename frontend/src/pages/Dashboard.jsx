@@ -222,13 +222,20 @@ export default function Dashboard() {
               <div key={a.area}
                 className="flex items-center justify-between px-4 py-3 rounded-lg border border-slate-200 bg-slate-50/60 hover:bg-sky-50/60 hover:border-sky-200 transition-colors"
                 data-testid={`area-pending-${a.area}`}>
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="h-8 w-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                     <Truck className="h-4 w-4" />
                   </div>
-                  <div className="font-medium text-slate-900">{a.area}</div>
+                  <div className="min-w-0">
+                    <div className="font-medium text-slate-900 truncate">{a.area}</div>
+                    {a.staff_name ? (
+                      <div className="text-[11px] text-slate-500 truncate">Staff: {a.staff_name}</div>
+                    ) : a.area !== "Unassigned" ? (
+                      <div className="text-[11px] text-amber-700 truncate">No staff assigned</div>
+                    ) : null}
+                  </div>
                 </div>
-                <span className="text-sm font-semibold text-sky-700">{a.count} pending</span>
+                <span className="text-sm font-semibold text-sky-700 shrink-0 ml-2">{a.count} pending</span>
               </div>
             ))}
           </div>

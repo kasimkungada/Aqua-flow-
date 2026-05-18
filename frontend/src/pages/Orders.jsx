@@ -23,6 +23,7 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [boys, setBoys] = useState([]);
+  const [areaStaff, setAreaStaff] = useState({});
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
 
@@ -34,12 +35,13 @@ export default function Orders() {
     setLoading(true);
     try {
       const params = s === "all" ? {} : { status: s };
-      const [o, c, b] = await Promise.all([
+      const [o, c, b, as] = await Promise.all([
         api.get("/orders", { params }),
         api.get("/customers"),
         api.get("/delivery-boys"),
+        api.get("/area-staff"),
       ]);
-      setOrders(o.data); setCustomers(c.data); setBoys(b.data);
+      setOrders(o.data); setCustomers(c.data); setBoys(b.data); setAreaStaff(as.data || {});
     } finally {
       setLoading(false);
     }
@@ -47,9 +49,32 @@ export default function Orders() {
 
   useEffect(() => { loadAll(status); /* eslint-disable-next-line */ }, [status]);
 
+  // helper: default boy id for the given customer based on area-staff mapping
+  const defaultBoyForCustomer = (customer_id) => {
+    const c = customers.find((x) => x.id === customer_id);
+    if (!c || !c.area) return "none";
+    const match = areaStaff[c.area];
+    return match?.boy_id || "none";
+  };
+
   const openNew = () => {
-    setForm({ customer_id: customers[0]?.id || "", jar_quantity: 1, delivery_boy_id: "none", notes: "" });
+    const firstCust = customers[0]?.id || "";
+    setForm({
+      customer_id: firstCust,
+      jar_quantity: 1,
+      delivery_boy_id: defaultBoyForCustomer(firstCust),
+      notes: "",
+    });
     setOpen(true);
+  };
+
+  const onCustomerChange = (v) => {
+    setForm((f) => ({
+      ...f,
+      customer_id: v,
+      // reset boy selection to area default whenever customer changes
+      delivery_boy_id: defaultBoyForCustomer(v),
+    }));
   };
 
   const save = async (e) => {
@@ -126,14 +151,34 @@ export default function Orders() {
             <form onSubmit={save} className="space-y-4">
               <div className="space-y-2">
                 <Label>Customer / ग्राहक</Label>
-                <Select value={form.customer_id} onValueChange={(v) => setForm({ ...form, customer_id: v })}>
+                <Select value={form.customer_id} onValueChange={onCustomerChange}>
                   <SelectTrigger data-testid="order-customer-select"><SelectValue placeholder="Select a customer" /></SelectTrigger>
                   <SelectContent>
                     {customers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name} — {c.phone}</SelectItem>
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} — {c.phone}{c.area ? ` · ${c.area}` : ""}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {(() => {
+                  const c = customers.find((x) => x.id === form.customer_id);
+                  const a = c?.area;
+                  const match = a && areaStaff[a];
+                  if (match) return (
+                    <div className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-md px-2 py-1 inline-flex items-center gap-1"
+                      data-testid="auto-assign-hint">
+                      Auto-assigning <span className="font-semibold">{match.boy_name}</span> for area <span className="font-semibold">{a}</span>
+                    </div>
+                  );
+                  if (a) return (
+                    <div className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-md px-2 py-1 inline-flex items-center gap-1"
+                      data-testid="no-auto-assign-hint">
+                      No active staff for area <span className="font-semibold">{a}</span> — assign manually.
+                    </div>
+                  );
+                  return null;
+                })()}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">

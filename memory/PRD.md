@@ -48,6 +48,13 @@ dashboard to manage customers, orders, deliveries, delivery staff, payments
 - Deliveries page: numbered area groups (1, 2, …) with header "{Area} — N deliveries pending" so the owner knows route order
 - Dashboard: new "Pending by Area" card with per-area pending counts
 
+## Updated (2026-02-18) — Auto-assign by area & route optimisation
+- `POST /api/orders` now auto-assigns the active delivery boy whose `area` matches the customer's area when no `delivery_boy_id` is passed.
+- New `GET /api/area-staff` returns `{ area: { boy_id, boy_name } }` map.
+- Orders dialog auto-suggests the area's default boy on customer change with a visible hint badge ("Auto-assigning X for area Y" / "No active staff for area Y").
+- Deliveries page sorts area groups by staff-availability (has-staff first), then pending count desc, then alpha. Each area shows a Staff badge.
+- Dashboard "Pending by Area" rows now include the staff name (or amber "No staff assigned").
+
 ## Updated (2026-02-11) — Business Onboarding & Settings
 - New `business_profile` singleton collection + `GET/PUT /api/business`
 - Onboarding gate: first login without a profile → forced to `/onboarding` form (name, owner, phone, city, default price, optional logo as base64)

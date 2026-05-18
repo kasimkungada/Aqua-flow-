@@ -145,6 +145,24 @@ async def delete_delivery_boy(boy_id: str, request: Request, _=Depends(get_curre
     return {"ok": True}
 
 
+@router.get("/area-staff")
+async def area_staff(request: Request, _=Depends(get_current_user)):
+    """Map each customer-area to the active delivery boy serving that area (first match)."""
+    db = db_of(request)
+    customer_areas = await db.customers.distinct("area")
+    customer_areas = [a for a in customer_areas if a]
+    result = {}
+    for area in customer_areas:
+        boy = await db.delivery_boys.find_one(
+            {"area": area, "active": True}, {"_id": 0, "id": 1, "name": 1}
+        )
+        if boy:
+            result[area] = {"boy_id": boy["id"], "boy_name": boy["name"]}
+        else:
+            result[area] = None
+    return result
+
+
 # ---------------- Orders ----------------
 @router.get("/orders", response_model=List[Order])
 async def list_orders(
@@ -179,9 +197,18 @@ async def create_order(payload: OrderCreate, request: Request, _=Depends(get_cur
     if not customer:
         raise HTTPException(404, "Customer not found")
     price = payload.price_per_jar if payload.price_per_jar is not None else customer.get("price_per_jar", 40.0)
+    delivery_boy_id = payload.delivery_boy_id
     delivery_boy_name = None
-    if payload.delivery_boy_id:
-        boy = await db.delivery_boys.find_one({"id": payload.delivery_boy_id}, {"_id": 0})
+    if not delivery_boy_id and customer.get("area"):
+        # Auto-assign: find an active delivery boy serving this area
+        auto = await db.delivery_boys.find_one(
+            {"area": customer["area"], "active": True}, {"_id": 0}
+        )
+        if auto:
+            delivery_boy_id = auto["id"]
+            delivery_boy_name = auto["name"]
+    if delivery_boy_id and not delivery_boy_name:
+        boy = await db.delivery_boys.find_one({"id": delivery_boy_id}, {"_id": 0})
         if boy:
             delivery_boy_name = boy["name"]
     order = Order(
@@ -193,7 +220,7 @@ async def create_order(payload: OrderCreate, request: Request, _=Depends(get_cur
         jar_quantity=payload.jar_quantity,
         price_per_jar=price,
         total_amount=round(price * payload.jar_quantity, 2),
-        delivery_boy_id=payload.delivery_boy_id,
+        delivery_boy_id=delivery_boy_id,
         delivery_boy_name=delivery_boy_name,
         scheduled_date=payload.scheduled_date or now_iso(),
         notes=payload.notes or "",
@@ -387,18 +414,29 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
         })
         trend.append({"date": start[:10], "delivered": count})
 
-    # Area-wise pending deliveries
+    # Area-wise pending deliveries with assigned staff
     area_pipeline = [
         {"$match": {"status": {"$in": ["pending", "dispatched"]}}},
         {"$group": {"_id": "$customer_area", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}},
     ]
-    area_pending = []
+    raw_areas = []
     async for doc in db.orders.aggregate(area_pipeline):
-        area_pending.append({
-            "area": doc["_id"] or "Unassigned",
-            "count": doc["count"],
-        })
+        raw_areas.append({"area": doc["_id"] or "Unassigned", "count": doc["count"]})
+    # Attach staff name (active boy serving that area) — for route ordering & UI
+    area_pending = []
+    for a in raw_areas:
+        staff_name = None
+        if a["area"] and a["area"] != "Unassigned":
+            boy = await db.delivery_boys.find_one(
+                {"area": a["area"], "active": True}, {"_id": 0, "name": 1}
+            )
+            if boy:
+                staff_name = boy["name"]
+        area_pending.append({**a, "staff_name": staff_name})
+    # Order: has-staff first, then descending count, then area name
+    area_pending.sort(
+        key=lambda x: (0 if x["staff_name"] else 1, -x["count"], x["area"])
+    )
 
     return {
         "total_orders": total_orders,
