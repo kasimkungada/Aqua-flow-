@@ -36,6 +36,7 @@ class CustomerBase(BaseModel):
     name: str
     phone: str
     address: str
+    area: str
     jar_quantity: int = 1
     price_per_jar: float = 40.0
     delivery_schedule: Literal["daily", "alternate", "weekly", "on_demand"] = "daily"
@@ -49,6 +50,7 @@ class CustomerUpdate(BaseModel):
     name: Optional[str] = None
     phone: Optional[str] = None
     address: Optional[str] = None
+    area: Optional[str] = None
     jar_quantity: Optional[int] = None
     price_per_jar: Optional[float] = None
     delivery_schedule: Optional[Literal["daily", "alternate", "weekly", "on_demand"]] = None
@@ -114,6 +116,7 @@ class Order(BaseModel):
     customer_name: str
     customer_phone: str
     customer_address: str
+    customer_area: str = ""
     jar_quantity: int
     price_per_jar: float
     total_amount: float

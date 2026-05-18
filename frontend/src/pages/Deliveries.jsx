@@ -97,53 +97,101 @@ export default function Deliveries() {
           <div className="text-slate-500 text-sm mt-1">No pending or dispatched deliveries right now.</div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="deliveries-grid">
-          {orders.map((o) => (
-            <Card key={o.id} className="p-5 bg-white border-slate-200 rounded-xl hover:shadow-md transition-shadow">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-heading font-semibold text-slate-900">{o.customer_name}</div>
-                  <div className="flex items-center gap-1 text-sm text-slate-500 mt-1">
-                    <Phone className="h-3.5 w-3.5" /> {o.customer_phone}
+        <GroupedDeliveries
+          orders={orders}
+          onDispatch={dispatch}
+          onMarkDelivered={markDelivered}
+          onWaConfirm={sendWaConfirm}
+        />
+      )}
+    </div>
+  );
+}
+
+function GroupedDeliveries({ orders, onDispatch, onMarkDelivered, onWaConfirm }) {
+  const groups = new Map();
+  orders.forEach((o) => {
+    const a = (o.customer_area || "").trim() || "Unassigned";
+    if (!groups.has(a)) groups.set(a, []);
+    groups.get(a).push(o);
+  });
+  const ordered = Array.from(groups.entries()).sort(([a], [b]) => {
+    if (a === "Unassigned") return 1;
+    if (b === "Unassigned") return -1;
+    return a.localeCompare(b);
+  });
+  return (
+    <div className="space-y-6" data-testid="deliveries-grouped">
+      {ordered.map(([area, items], idx) => (
+        <div key={area} data-testid={`delivery-area-${area}`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-sky-600 text-white text-xs font-bold">
+                {idx + 1}
+              </span>
+              <div>
+                <div className="font-heading font-semibold text-slate-900 flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-sky-600" /> {area}
+                </div>
+                <div className="text-xs text-slate-500">
+                  {items.length} {items.length === 1 ? "delivery" : "deliveries"} pending
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {items.map((o) => (
+              <Card key={o.id} className="p-5 bg-white border-slate-200 rounded-xl hover:shadow-md transition-shadow">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-heading font-semibold text-slate-900">{o.customer_name}</div>
+                    <div className="flex items-center gap-1 text-sm text-slate-500 mt-1">
+                      <Phone className="h-3.5 w-3.5" /> {o.customer_phone}
+                    </div>
+                  </div>
+                  <StatusBadge status={o.status} />
+                </div>
+                <div className="mt-3 flex items-start gap-1 text-sm text-slate-600">
+                  <MapPin className="h-3.5 w-3.5 mt-0.5 text-slate-400" />
+                  <span>{o.customer_address}</span>
+                </div>
+                <div className="mt-4 flex items-center justify-between text-sm bg-sky-50/60 border border-sky-100 rounded-lg px-3 py-2">
+                  <div>
+                    <div className="text-slate-500 text-xs">Jars × price</div>
+                    <div className="font-semibold">{o.jar_quantity} × {inr(o.price_per_jar)}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-slate-500 text-xs">Total</div>
+                    <div className="font-heading font-bold text-sky-700">{inr(o.total_amount)}</div>
                   </div>
                 </div>
-                <StatusBadge status={o.status} />
-              </div>
-              <div className="mt-3 flex items-start gap-1 text-sm text-slate-600">
-                <MapPin className="h-3.5 w-3.5 mt-0.5 text-slate-400" />
-                <span>{o.customer_address}</span>
-              </div>
-              <div className="mt-4 flex items-center justify-between text-sm bg-sky-50/60 border border-sky-100 rounded-lg px-3 py-2">
-                <div>
-                  <div className="text-slate-500 text-xs">Jars × price</div>
-                  <div className="font-semibold">{o.jar_quantity} × {inr(o.price_per_jar)}</div>
+                <div className="mt-3 text-sm text-slate-600">
+                  <span className="text-slate-500">Assigned: </span>
+                  {o.delivery_boy_name || <span className="text-slate-400">Unassigned</span>}
                 </div>
-                <div className="text-right">
-                  <div className="text-slate-500 text-xs">Total</div>
-                  <div className="font-heading font-bold text-sky-700">{inr(o.total_amount)}</div>
-                </div>
-              </div>
-              <div className="mt-3 text-sm text-slate-600">
-                <span className="text-slate-500">Assigned: </span>
-                {o.delivery_boy_name || <span className="text-slate-400">Unassigned</span>}
-              </div>
-              <div className="mt-4 flex gap-2">
-                {o.status === "pending" && (
-                  <Button variant="outline" size="sm" onClick={() => dispatch(o)}
-                    data-testid={`dispatch-delivery-${o.id}`}>
-                    <Truck className="h-4 w-4 mr-1" /> Dispatch
+                <div className="mt-4 flex gap-2 flex-wrap">
+                  {o.status === "pending" && (
+                    <Button variant="outline" size="sm" onClick={() => onDispatch(o)}
+                      data-testid={`dispatch-delivery-${o.id}`}>
+                      <Truck className="h-4 w-4 mr-1" /> Dispatch
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => onWaConfirm(o)}
+                    className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                    data-testid={`wa-confirm-${o.id}`}>
+                    <Share2 className="h-4 w-4 mr-1" /> WhatsApp
                   </Button>
-                )}
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 ml-auto"
-                  onClick={() => markDelivered(o)}
-                  data-testid={`mark-delivered-${o.id}`}>
-                  <CheckCircle2 className="h-4 w-4 mr-1" /> Mark Delivered
-                </Button>
-              </div>
-            </Card>
-          ))}
+                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 ml-auto"
+                    onClick={() => onMarkDelivered(o)}
+                    data-testid={`mark-delivered-${o.id}`}>
+                    <CheckCircle2 className="h-4 w-4 mr-1" /> Mark Delivered
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -41,12 +41,19 @@ dashboard to manage customers, orders, deliveries, delivery staff, payments
 - Tri-lingual labels (English / हिंदी / ગુજરાતી) across the khata feature
 - Customer rows in the list are now clickable links to the detail page
 
+## Updated (2026-02-18) — Area / Zone organisation
+- Required `area` field on Customer; persisted as `customer_area` on Orders at creation
+- New endpoint `GET /api/customers/areas` (distinct list); `?area=` filter on customers & orders
+- Customers page: filter pill bar (All + per-area), area-grouped sections with count badge
+- Deliveries page: numbered area groups (1, 2, …) with header "{Area} — N deliveries pending" so the owner knows route order
+- Dashboard: new "Pending by Area" card with per-area pending counts
+
 ## Updated (2026-02-11) — Business Onboarding & Settings
 - New `business_profile` singleton collection + `GET/PUT /api/business`
 - Onboarding gate: first login without a profile → forced to `/onboarding` form (name, owner, phone, city, default price, optional logo as base64)
 - New `/settings` page (Business Settings) editable anytime, in sidebar nav
 - Sidebar header now shows business name + city + uploaded logo (fallback to "AquaFlow")
-- Centralised WhatsApp templates in `lib/whatsapp.js`: bill (used on Khata), delivery confirmation (Deliveries page button), payment reminder (button on customer rows with dues). All templates use the saved business name dynamically.
+- Centralised WhatsApp templates in `lib/whatsapp.js`: bill (Khata), delivery confirmation (Deliveries), payment reminder (Customers with dues). All templates use the saved business name dynamically.
 
 ## Backlog (next)
 - P1: Order history on customer detail page (API exists, UI pending)

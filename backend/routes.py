@@ -24,17 +24,36 @@ def db_of(request: Request) -> AsyncIOMotorDatabase:
 
 # ---------------- Customers ----------------
 @router.get("/customers", response_model=List[Customer])
-async def list_customers(request: Request, q: Optional[str] = None, _=Depends(get_current_user)):
+async def list_customers(
+    request: Request,
+    q: Optional[str] = None,
+    area: Optional[str] = None,
+    _=Depends(get_current_user),
+):
     db = db_of(request)
     query = {}
     if q:
-        query = {"$or": [
+        query["$or"] = [
             {"name": {"$regex": q, "$options": "i"}},
             {"phone": {"$regex": q, "$options": "i"}},
             {"address": {"$regex": q, "$options": "i"}},
-        ]}
+            {"area": {"$regex": q, "$options": "i"}},
+        ]
+    if area:
+        query["area"] = area
     rows = await db.customers.find(query, {"_id": 0}).sort("created_at", -1).to_list(2000)
+    # Backfill area for legacy docs (defensive)
+    for r in rows:
+        r.setdefault("area", "")
     return rows
+
+
+@router.get("/customers/areas", response_model=List[str])
+async def list_customer_areas(request: Request, _=Depends(get_current_user)):
+    db = db_of(request)
+    areas = await db.customers.distinct("area")
+    cleaned = sorted({a for a in areas if a})
+    return cleaned
 
 
 @router.post("/customers", response_model=Customer)
@@ -133,6 +152,7 @@ async def list_orders(
     status: Optional[str] = None,
     customer_id: Optional[str] = None,
     delivery_boy_id: Optional[str] = None,
+    area: Optional[str] = None,
     limit: int = Query(default=500, le=2000),
     _=Depends(get_current_user),
 ):
@@ -144,7 +164,11 @@ async def list_orders(
         query["customer_id"] = customer_id
     if delivery_boy_id:
         query["delivery_boy_id"] = delivery_boy_id
+    if area:
+        query["customer_area"] = area
     rows = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    for r in rows:
+        r.setdefault("customer_area", "")
     return rows
 
 
@@ -165,6 +189,7 @@ async def create_order(payload: OrderCreate, request: Request, _=Depends(get_cur
         customer_name=customer["name"],
         customer_phone=customer["phone"],
         customer_address=customer["address"],
+        customer_area=customer.get("area", ""),
         jar_quantity=payload.jar_quantity,
         price_per_jar=price,
         total_amount=round(price * payload.jar_quantity, 2),
@@ -362,6 +387,19 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
         })
         trend.append({"date": start[:10], "delivered": count})
 
+    # Area-wise pending deliveries
+    area_pipeline = [
+        {"$match": {"status": {"$in": ["pending", "dispatched"]}}},
+        {"$group": {"_id": "$customer_area", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+    ]
+    area_pending = []
+    async for doc in db.orders.aggregate(area_pipeline):
+        area_pending.append({
+            "area": doc["_id"] or "Unassigned",
+            "count": doc["count"],
+        })
+
     return {
         "total_orders": total_orders,
         "pending_deliveries": pending_deliveries,
@@ -375,6 +413,7 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
         "status_counts": status_counts,
         "recent_orders": recent,
         "trend": trend,
+        "area_pending": area_pending,
     }
 
 

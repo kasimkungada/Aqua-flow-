@@ -205,6 +205,40 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* Area-wise pending */}
+      <Card className="bg-white border-slate-200 rounded-xl shadow-sm overflow-hidden" data-testid="area-pending-card">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <div>
+            <div className="font-heading font-semibold text-slate-900">Pending by Area</div>
+            <div className="text-xs text-slate-500">इलाका-वार बाकी डिलीवरी</div>
+          </div>
+          <Link to="/deliveries" className="text-sm text-sky-700 hover:underline" data-testid="goto-deliveries">
+            Plan route →
+          </Link>
+        </div>
+        {stats.area_pending && stats.area_pending.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-5">
+            {stats.area_pending.map((a) => (
+              <div key={a.area}
+                className="flex items-center justify-between px-4 py-3 rounded-lg border border-slate-200 bg-slate-50/60 hover:bg-sky-50/60 hover:border-sky-200 transition-colors"
+                data-testid={`area-pending-${a.area}`}>
+                <div className="flex items-center gap-2">
+                  <div className="h-8 w-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                    <Truck className="h-4 w-4" />
+                  </div>
+                  <div className="font-medium text-slate-900">{a.area}</div>
+                </div>
+                <span className="text-sm font-semibold text-sky-700">{a.count} pending</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="px-5 py-8 text-center text-slate-500 text-sm">
+            No pending deliveries.
+          </div>
+        )}
+      </Card>
+
       {/* Recent orders */}
       <Card className="bg-white border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
