@@ -18,6 +18,7 @@ export default function BusinessSettings() {
     phone: "",
     city: "",
     default_price_per_jar: 40,
+    upi_id: "",
     logo_data_url: "",
   });
   const [saving, setSaving] = useState(false);
@@ -30,6 +31,7 @@ export default function BusinessSettings() {
         phone: business.phone || "",
         city: business.city || "",
         default_price_per_jar: business.default_price_per_jar ?? 40,
+        upi_id: business.upi_id || "",
         logo_data_url: business.logo_data_url || "",
       });
     }
@@ -110,6 +112,15 @@ export default function BusinessSettings() {
             <Input type="number" min="1" step="0.5" required value={form.default_price_per_jar}
               onChange={(e) => setForm({ ...form, default_price_per_jar: e.target.value })}
               data-testid="settings-price-input" className="h-11" />
+          </div>
+          <div className="sm:col-span-2 space-y-2">
+            <Label>UPI ID (for Pay Now)</Label>
+            <Input value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })}
+              placeholder="yourname@okaxis"
+              data-testid="settings-upi-input" className="h-11" />
+            <div className="text-xs text-slate-500">
+              Appears as a "Pay Now" button on khata pages & as a UPI link in WhatsApp bills.
+            </div>
           </div>
           <div className="sm:col-span-2 space-y-2">
             <Label>Business Logo</Label>

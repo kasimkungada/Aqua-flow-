@@ -19,6 +19,7 @@ import Payments from "@/pages/Payments";
 import Inventory from "@/pages/Inventory";
 import Reports from "@/pages/Reports";
 import BusinessSettings from "@/pages/BusinessSettings";
+import BulkWhatsApp from "@/pages/BulkWhatsApp";
 
 const Protected = ({ children }) => (
   <ProtectedRoute>
@@ -53,6 +54,7 @@ function App() {
               <Route path="/inventory" element={<Protected><Inventory /></Protected>} />
               <Route path="/reports" element={<Protected><Reports /></Protected>} />
               <Route path="/settings" element={<Protected><BusinessSettings /></Protected>} />
+              <Route path="/bulk-whatsapp" element={<Protected><BulkWhatsApp /></Protected>} />
             </Routes>
             <Toaster richColors position="top-right" />
           </BrowserRouter>

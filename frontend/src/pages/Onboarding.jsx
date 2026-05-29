@@ -121,6 +121,14 @@ export default function Onboarding() {
           </div>
 
           <div className="sm:col-span-2 space-y-2">
+            <Label>UPI ID (optional) — UPI आईडी</Label>
+            <Input value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })}
+              placeholder="yourname@okaxis"
+              data-testid="biz-upi-input" className="h-11" />
+            <div className="text-xs text-slate-500">Used in WhatsApp bills as a "Pay Now" link. Leave blank to skip.</div>
+          </div>
+
+          <div className="sm:col-span-2 space-y-2">
             <Label>Business Logo (optional) — लोगो</Label>
             <div className="flex items-center gap-4">
               <div className="h-20 w-20 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">

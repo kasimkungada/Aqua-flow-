@@ -55,6 +55,15 @@ dashboard to manage customers, orders, deliveries, delivery staff, payments
 - Deliveries page sorts area groups by staff-availability (has-staff first), then pending count desc, then alpha. Each area shows a Staff badge.
 - Dashboard "Pending by Area" rows now include the staff name (or amber "No staff assigned").
 
+## Updated (2026-05-29) — Maps, Exports, UPI & Auto-WhatsApp
+- **Route Map**: Deliveries page has a **"View Route"** button → modal lists ordered stops (by area route) → **"Open in Google Maps"** launches `maps.google.com/dir` URL with each customer address as a waypoint.
+- **Excel export** at `GET /api/reports/export/excel?year=&month=` — 2 sheets ("Customer Data" per-day rows, "Area Summary" totals). Reports → Monthly → **Excel** button.
+- **PDF bill** at `GET /api/reports/export/pdf?year=&month=&customer_id=` — branded ReportLab PDF with business logo, daily detail table, totals, UPI footer. Khata page → **PDF Bill** button.
+- **UPI payments**: BusinessProfile has new `upi_id` field. Khata page → **Pay Now (UPI)** opens `upi://pay?…` deep link, **Mark as Paid** records the full payment. UPI link is auto-embedded in WhatsApp bill messages.
+- **Bulk WhatsApp** at `/bulk-whatsapp?mode=bills|reminders|delivery-confirms` — opens a queue with per-row "Send" buttons and "Send All" (350ms-spaced window.open).
+- **Dashboard banners**: 3 conditional auto-WhatsApp banners — month-start bills (day ≤ 5), Sunday reminders, end-of-day delivery confirmations.
+- New endpoints: `GET /api/whatsapp/queue/bills|reminders|delivery-confirms`, `GET /api/whatsapp/banners`.
+
 ## Updated (2026-02-11) — Business Onboarding & Settings
 - New `business_profile` singleton collection + `GET/PUT /api/business`
 - Onboarding gate: first login without a profile → forced to `/onboarding` form (name, owner, phone, city, default price, optional logo as base64)

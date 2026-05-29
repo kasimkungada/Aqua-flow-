@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Droplet, ArrowUpRight, Users, Truck, ClipboardList, Wallet,
-  AlertTriangle, Package, IndianRupee, Sparkles,
+  AlertTriangle, Package, IndianRupee, Sparkles, MessageSquare, BellRing, FileText,
 } from "lucide-react";
 import { api, inr } from "../lib/api";
 import StatusBadge from "../components/StatusBadge";
@@ -35,11 +35,15 @@ function StatCard({ icon: Icon, label, hindi, value, accent, testId }) {
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
+  const [banners, setBanners] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get("/dashboard/stats")
-      .then((r) => setStats(r.data))
+    Promise.all([
+      api.get("/dashboard/stats"),
+      api.get("/whatsapp/banners"),
+    ])
+      .then(([s, b]) => { setStats(s.data); setBanners(b.data); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -55,6 +59,9 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8" data-testid="dashboard-page">
+      {/* Auto-WhatsApp banners */}
+      {banners && <AutoWhatsAppBanners banners={banners} />}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
@@ -292,6 +299,93 @@ export default function Dashboard() {
           </table>
         </div>
       </Card>
+    </div>
+  );
+}
+
+
+function AutoWhatsAppBanners({ banners }) {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1;
+  const dateIso = now.toISOString().slice(0, 10);
+
+  const showMonthEnd = banners.day_of_month <= 5 && banners.customers_total > 0;
+  const showWeekly = banners.weekday === "Sunday" && banners.customers_with_due > 0;
+  const showDelivery = banners.delivered_today > 0;
+
+  const banners_list = [];
+  if (showMonthEnd) {
+    banners_list.push({
+      key: "bills",
+      tone: "sky",
+      icon: FileText,
+      title: `${banners.customers_total} customers ko bill bhejna hai`,
+      sub: "Month-start: open monthly bills queue & send via WhatsApp.",
+      cta: "Send All Bills",
+      to: `/bulk-whatsapp?mode=bills&year=${year}&month=${month}`,
+      testId: "banner-bills",
+    });
+  }
+  if (showWeekly) {
+    banners_list.push({
+      key: "reminders",
+      tone: "amber",
+      icon: BellRing,
+      title: `${banners.customers_with_due} customers ko reminder bhejna hai`,
+      sub: "Sunday reminder list — open the queue and send all reminders.",
+      cta: "Send All Reminders",
+      to: "/bulk-whatsapp?mode=reminders",
+      testId: "banner-reminders",
+    });
+  }
+  if (showDelivery) {
+    banners_list.push({
+      key: "deliveries",
+      tone: "emerald",
+      icon: MessageSquare,
+      title: `Aaj ${banners.delivered_today} deliveries complete hui`,
+      sub: "Confirmation bhejna hai? Tap to send WhatsApp confirms.",
+      cta: "Send Confirmations",
+      to: `/bulk-whatsapp?mode=delivery-confirms&date=${dateIso}`,
+      testId: "banner-confirms",
+    });
+  }
+  if (banners_list.length === 0) return null;
+
+  const tones = {
+    sky: "bg-sky-50 border-sky-200 text-sky-900",
+    amber: "bg-amber-50 border-amber-200 text-amber-900",
+    emerald: "bg-emerald-50 border-emerald-200 text-emerald-900",
+  };
+  const btnTones = {
+    sky: "bg-sky-600 hover:bg-sky-700",
+    amber: "bg-amber-500 hover:bg-amber-600",
+    emerald: "bg-emerald-600 hover:bg-emerald-700",
+  };
+
+  return (
+    <div className="space-y-3" data-testid="dashboard-banners">
+      {banners_list.map((b) => (
+        <div key={b.key}
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border px-4 py-3 ${tones[b.tone]}`}
+          data-testid={b.testId}>
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-white/60 flex items-center justify-center">
+              <b.icon className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="font-heading font-semibold">{b.title}</div>
+              <div className="text-xs opacity-80">{b.sub}</div>
+            </div>
+          </div>
+          <Link to={b.to}>
+            <Button className={`${btnTones[b.tone]} text-white`}>
+              {b.cta} <ArrowUpRight className="h-4 w-4 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      ))}
     </div>
   );
 }

@@ -11,6 +11,8 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from auth import auth_router, seed_admin
 from routes import router as api_router
 from reports import router as reports_router
+from exports import router as exports_router
+from whatsapp_routes import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("aquaflow")
@@ -33,6 +35,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(api_router)
 app.include_router(reports_router)
+app.include_router(exports_router)
+app.include_router(whatsapp_router)
 
 
 @app.get("/api/")

@@ -199,6 +199,7 @@ class BusinessProfileUpsert(BaseModel):
     city: str
     default_price_per_jar: float = 40.0
     logo_data_url: Optional[str] = None  # data:image/...;base64,...
+    upi_id: Optional[str] = None
 
 
 class BusinessProfile(BaseModel):
@@ -209,4 +210,5 @@ class BusinessProfile(BaseModel):
     city: str
     default_price_per_jar: float = 40.0
     logo_data_url: Optional[str] = None
+    upi_id: Optional[str] = None
     updated_at: str = Field(default_factory=now_iso)

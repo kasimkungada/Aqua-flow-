@@ -7,6 +7,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../components/ui/select";
 import StatusBadge from "../components/StatusBadge";
+import RoutePreview from "../components/RoutePreview";
 import { useBusiness } from "../context/BusinessContext";
 import { deliveryConfirmMessage, openWhatsApp } from "../lib/whatsapp";
 import { toast } from "sonner";
@@ -75,16 +76,23 @@ export default function Deliveries() {
           </h1>
           <p className="text-slate-600 mt-1">Live pipeline — aaj kya bhejna hai, kaun le jayega.</p>
         </div>
-        <div className="min-w-[220px]">
-          <Select value={boyFilter} onValueChange={setBoyFilter}>
-            <SelectTrigger data-testid="delivery-boy-filter"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Delivery Staff</SelectItem>
-              {boys.map((b) => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-2">
+          <RoutePreview
+            orders={orderedRoute(orders, areaStaff)}
+            triggerLabel="View Route"
+            triggerTestId="view-route-button"
+          />
+          <div className="min-w-[220px]">
+            <Select value={boyFilter} onValueChange={setBoyFilter}>
+              <SelectTrigger data-testid="delivery-boy-filter"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Delivery Staff</SelectItem>
+                {boys.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -106,6 +114,27 @@ export default function Deliveries() {
       )}
     </div>
   );
+}
+
+function orderedRoute(orders, areaStaff) {
+  const groups = new Map();
+  orders.forEach((o) => {
+    const a = (o.customer_area || "").trim() || "Unassigned";
+    if (!groups.has(a)) groups.set(a, []);
+    groups.get(a).push(o);
+  });
+  const sortedAreas = Array.from(groups.entries()).sort(([aName, aItems], [bName, bItems]) => {
+    if (aName === "Unassigned") return 1;
+    if (bName === "Unassigned") return -1;
+    const aStaff = areaStaff?.[aName]?.boy_name ? 0 : 1;
+    const bStaff = areaStaff?.[bName]?.boy_name ? 0 : 1;
+    if (aStaff !== bStaff) return aStaff - bStaff;
+    if (aItems.length !== bItems.length) return bItems.length - aItems.length;
+    return aName.localeCompare(bName);
+  });
+  const flat = [];
+  sortedAreas.forEach(([, items]) => items.forEach((o) => flat.push(o)));
+  return flat;
 }
 
 function GroupedDeliveries({ orders, areaStaff, onDispatch, onMarkDelivered, onWaConfirm }) {

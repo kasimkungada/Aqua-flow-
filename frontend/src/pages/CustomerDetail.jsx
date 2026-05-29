@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Phone, MapPin, Calendar, Download, Share2, Save, BookOpen,
-  History, IndianRupee, Droplets,
+  History, IndianRupee, Droplets, CreditCard, CheckCircle2, FileDown,
 } from "lucide-react";
-import { api, inr, formatApiError } from "../lib/api";
+import { api, inr, formatApiError, API } from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Card } from "../components/ui/card";
@@ -122,6 +122,66 @@ function KhataTab({ customer }) {
   };
 
   const downloadPDF = () => window.print();
+
+  const downloadServerPDF = async () => {
+    try {
+      const token = localStorage.getItem("aquaflow_token");
+      const url = `${API}/reports/export/pdf?year=${year}&month=${month}&customer_id=${customer.id}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${customer.name.replace(/\s+/g, "_")}_${year}_${String(month).padStart(2, "0")}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    } catch (e) {
+      toast.error("PDF download failed");
+    }
+  };
+
+  const payNowUPI = () => {
+    const upi = business?.upi_id;
+    if (!upi) {
+      toast.error("UPI ID not set. Add it in Business Settings.");
+      return;
+    }
+    if (!data || data.grand_total_due <= 0) {
+      toast.info("No outstanding amount to pay.");
+      return;
+    }
+    const params = new URLSearchParams({
+      pa: upi,
+      pn: businessName,
+      am: data.grand_total_due.toFixed(2),
+      cu: "INR",
+      tn: `${businessName} - ${monthLabel}`,
+    });
+    window.location.href = `upi://pay?${params.toString()}`;
+  };
+
+  const markPaid = async () => {
+    if (!data || data.grand_total_due <= 0) {
+      toast.info("Nothing to record — total is zero.");
+      return;
+    }
+    if (!window.confirm(`Record full payment of ${inr(data.grand_total_due)} from ${customer.name}?`)) return;
+    try {
+      await api.post("/payments", {
+        customer_id: customer.id,
+        amount: data.grand_total_due,
+        mode: "online",
+        note: `UPI payment for ${monthLabel}`,
+      });
+      toast.success("Payment recorded");
+      await load();
+    } catch (e) {
+      toast.error(formatApiError(e));
+    }
+  };
+
   const waShare = () => {
     if (!data) return;
     const text = buildWhatsAppText(customer, data, monthLabel, businessName);
@@ -170,13 +230,28 @@ function KhataTab({ customer }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={downloadPDF} data-testid="khata-pdf-button">
-            <Download className="h-4 w-4 mr-1" /> Download PDF
+            <Download className="h-4 w-4 mr-1" /> Print
+          </Button>
+          <Button variant="outline" onClick={downloadServerPDF} data-testid="khata-server-pdf-button">
+            <FileDown className="h-4 w-4 mr-1" /> PDF Bill
+          </Button>
+          <Button onClick={payNowUPI}
+            disabled={!business?.upi_id || !data || data.grand_total_due <= 0}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            data-testid="khata-pay-now-button">
+            <CreditCard className="h-4 w-4 mr-1" /> Pay Now (UPI)
+          </Button>
+          <Button onClick={markPaid}
+            disabled={!data || data.grand_total_due <= 0}
+            className="bg-amber-500 hover:bg-amber-600 text-white"
+            data-testid="khata-mark-paid-button">
+            <CheckCircle2 className="h-4 w-4 mr-1" /> Mark as Paid
           </Button>
           <Button onClick={waShare} className="bg-emerald-600 hover:bg-emerald-700 text-white"
             data-testid="khata-whatsapp-button">
-            <Share2 className="h-4 w-4 mr-1" /> Share on WhatsApp
+            <Share2 className="h-4 w-4 mr-1" /> WhatsApp
           </Button>
         </div>
       </div>

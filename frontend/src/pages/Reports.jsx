@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import {
   BarChart3, Calendar, CalendarDays, CalendarRange, Download,
   TrendingUp, Truck, IndianRupee, Users, Package, Award, Droplets,
+  FileSpreadsheet, FileDown,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, LineChart, Line,
 } from "recharts";
-import { api, inr } from "../lib/api";
+import { api, inr, API } from "../lib/api";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
+import { toast } from "sonner";
 
 function Metric({ icon: Icon, label, hindi, value, accent, testId }) {
   return (
@@ -67,6 +69,34 @@ export default function Reports() {
   }, []);
 
   const exportPDF = () => window.print();
+
+  const downloadFile = async (path, filename) => {
+    try {
+      const token = localStorage.getItem("aquaflow_token");
+      const res = await fetch(`${API}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    } catch (e) {
+      toast.error("Download failed");
+    }
+  };
+
+  const downloadExcel = () => {
+    if (!monthly) return;
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth() + 1;
+    downloadFile(`/reports/export/excel?year=${y}&month=${m}`, `aquaflow_${y}_${String(m).padStart(2, "0")}.xlsx`);
+  };
 
   if (loading || !daily) {
     return <div className="py-20 text-center text-slate-500" data-testid="reports-loading">Loading reports…</div>;
@@ -237,10 +267,16 @@ export default function Reports() {
             <div className="text-sm text-slate-500">
               Month: <span className="font-medium text-slate-700">{monthly.month_label}</span>
             </div>
+          <div className="flex gap-2 flex-wrap">
+            <Button onClick={downloadExcel} variant="outline"
+              data-testid="download-excel-button">
+              <FileSpreadsheet className="h-4 w-4 mr-1" /> Excel
+            </Button>
             <Button onClick={exportPDF} className="bg-slate-900 hover:bg-slate-800 text-white"
               data-testid="download-pdf-button">
               <Download className="h-4 w-4 mr-1" /> Download PDF
             </Button>
+          </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
