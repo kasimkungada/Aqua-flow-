@@ -53,7 +53,7 @@ export default function Layout({ children }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="font-heading font-bold text-slate-900 leading-tight truncate" data-testid="brand-name">{brandName}</div>
-          <div className="flex items-center gap-1 text-[11px] text-slate-500">
+          <div className="flex items-center gap-1 text-[11px] text-slate-500" data-testid="plan-badge">
             <Crown className="h-3 w-3 text-amber-500" />
             <span className="font-semibold text-slate-700">{planLabel}</span>
             <span className="text-slate-400">plan</span>

@@ -1,87 +1,60 @@
-# AquaFlow — Water Delivery Management (Admin)
+# AquaFlow — Product Requirements & State
 
-## Problem Statement
-Full-stack water delivery management app for the Indian market. Admin-facing
-dashboard to manage customers, orders, deliveries, delivery staff, payments
-(khata), and jar inventory. Bilingual (English + Hindi) labels where helpful.
+## Original problem statement
+Full-stack water delivery management app for the Indian market with Admin Dashboard, Customer Management, Order & Delivery system, Payments, Inventory. Mobile-responsive, blue water theme, Hindi+English labels. Latest scope: transform into a Multi-Business SaaS with Business Registration, Super Admin Panel, plan-based subscriptions, and an extremely simple owner-friendly UI (4 big colorful buttons, Hinglish primary).
 
 ## Architecture
-- Frontend: React (CRA + craco), Tailwind, Shadcn UI, lucide-react, sonner
-- Backend: FastAPI + Motor (MongoDB async)
-- Auth: JWT (HS256) with Bearer token in Authorization header, stored in localStorage key `aquaflow_token`
-- DB: MongoDB (single DB `aquaflow_db`) with string UUIDs as `id` field
-- Routing: `/api/*` behind Kubernetes ingress → backend port 8001
+- **Frontend**: React 19 + Tailwind + shadcn/ui + lucide-react + sonner toasts, axios api client at `lib/api.js`
+- **Backend**: FastAPI + Motor (MongoDB async) + bcrypt + PyJWT, OpenPyXL + ReportLab for exports
+- **Auth**: JWT (HS256), token in `localStorage.aquaflow_token`, `Authorization: Bearer`
+- **Multi-tenancy**: every domain doc tagged `business_id`. `require_business` dependency injects current tenant id; `require_super_admin` for platform routes.
+- **Routes**: 
+  - `/` → `HomeRouter` (super_admin → /super, owner → SimpleHome)
+  - `/login`, `/signup`, `/onboarding`, `/super`, `/dashboard`, `/customers`, `/customers/:id`, `/orders`, `/deliveries`, `/delivery-boys`, `/payments`, `/inventory`, `/reports`, `/settings`, `/bulk-whatsapp`
 
-## User Personas
-- Indian small/mid water-jar supplier owner (primary admin)
+## User personas
+1. **Business Owner (tenant)** — runs a water-jar delivery shop; mostly non-tech. Primary UI is Simple Mode (4 big buttons). Advanced sidebar accessible via toggle.
+2. **Delivery Staff** — assigned to areas, fulfils deliveries (no separate login in current scope; managed by owner).
+3. **Super Admin (platform owner)** — manages all registered businesses, changes subscription plans, suspends/deletes tenants.
 
-## Core Requirements
-1. Admin dashboard: overview cards, recent orders, 7-day delivery trend, khata & inventory summary
-2. Customer CRUD + search + per-customer balance due
-3. Orders: create, filter by status, assign delivery boy, dispatch, mark delivered (auto inventory update + timestamp)
-4. Delivery Staff CRUD + active toggle
-5. Payments: record cash/online, decrement customer balance, cumulative update of order payment_status
-6. Inventory: full/empty jars, low-stock threshold + alert
+## Core requirements (static)
+- Owner CRUD: customers (with area), orders (manual + recurring), delivery boys, payments (cash/online + UPI deep-link), inventory (full/empty jars + low stock), 31-day khata ledger per customer with rolling balance, monthly reports (Excel + PDF), bulk WhatsApp (bills/reminders/delivery confirms via wa.me deep links), Google Maps route deep-links by area.
+- SaaS: business signup with default plan=free, plan limits (Free=50, Basic=200, Pro=unlimited), hard block on customer creation when limit reached, super admin can change plan/active/delete.
 
-## Implemented (2026-02-03)
-- JWT auth (login, me, logout) + idempotent admin seed
-- Full CRUD + dashboard aggregates
-- Bilingual EN/HI labels across UI
-- Mobile-responsive (sidebar drawer on mobile)
-- Bug fix: cumulative payment_status aggregation (2026-02-03)
+## What's been implemented (May 2026)
+**Backend**
+- Multi-tenant scoping via `business_id` on all collections (customers, orders, payments, delivery_boys, khata_entries, inventory, business_profile).
+- `auth.py`: signup, login, my-business (returns plan + usage), require_business, require_super_admin, idempotent seed (owner + super admin), legacy admin migration.
+- `super_admin.py`: GET /super/stats, GET /super/businesses, PATCH /super/businesses/{id}/plan, PATCH /super/businesses/{id}/active, DELETE /super/businesses/{id}.
+- `routes.py`: plan enforcement on POST /customers (403 at limit).
+- `reports.py`, `exports.py`, `whatsapp_routes.py` all scoped by business.
 
-## Updated (2026-02-06)
-- Removed demo seed data and disabled seed_demo on startup (clean app, ready for real customers)
-- Added Reports page with 3 tabs (Daily, Weekly, Monthly) including metrics cards, bar + line charts (recharts), top-customer and best-staff tables, and PDF export via browser print
+**Frontend**
+- New `SimpleHome.jsx` — 4 big colorful buttons (Aaj Ki Delivery, Naya Order, Khata Dekho, Report Dekho) + Hindi subtitles + snapshot strip + quick actions + plan badge + plan-limit warning.
+- New `Signup.jsx` — Business Registration with Hinglish labels (Apna business register karo).
+- New `SuperPanel.jsx` — platform console with stats tiles, searchable business table, plan dropdown, suspend/delete with confirm.
+- Updated `App.js`, `BusinessGate.jsx`, `Layout.jsx` (plan badge + Simple Mode link), `Login.jsx` (Signup link + demo creds for both roles).
+- Existing pages (Dashboard, Customers, CustomerDetail/Khata, Orders, Deliveries, DeliveryBoys, Payments, Inventory, Reports, BusinessSettings, BulkWhatsApp) all continue to work in Advanced mode.
 
-## Updated (2026-02-11)
-- Added Customer Detail page at `/customers/:id` with 3 tabs: Monthly Khata, Orders, Profile
-- New backend endpoints `GET/PUT /api/customers/{id}/khata` backed by `khata_entries` collection
-- Monthly Khata: month/year picker, 31-row editable table (jars delivered/returned/notes), running balance jars, footer summary (total jars, month amount, previous due, grand total due), Download PDF (print) + Share on WhatsApp (`wa.me`)
-- Tri-lingual labels (English / हिंदी / ગુજરાતી) across the khata feature
-- Customer rows in the list are now clickable links to the detail page
+## Test status
+- 31/31 backend pytest cases pass (`/app/backend/tests/test_aquaflow.py`, `/app/backend/tests/test_multitenant_super.py`).
+- All critical frontend flows verified end-to-end (owner login → SimpleHome, super → /super, signup, plan change, RBAC, tenant isolation).
+- Test credentials in `/app/memory/test_credentials.md`.
 
-## Updated (2026-02-18) — Area / Zone organisation
-- Required `area` field on Customer; persisted as `customer_area` on Orders at creation
-- New endpoint `GET /api/customers/areas` (distinct list); `?area=` filter on customers & orders
-- Customers page: filter pill bar (All + per-area), area-grouped sections with count badge
-- Deliveries page: numbered area groups (1, 2, …) with header "{Area} — N deliveries pending" so the owner knows route order
-- Dashboard: new "Pending by Area" card with per-area pending counts
+## Prioritized backlog
+**P1**
+- Stripe/Razorpay self-serve plan upgrade for tenants (currently super admin only).
+- Detailed audit log of super admin actions.
+- Per-business email notifications on plan change.
+- Plan badge upgrade CTA in Layout/SimpleHome that opens upgrade modal.
+- Inline form-validation errors on Signup (currently HTML5 default tooltip).
 
-## Updated (2026-02-18) — Auto-assign by area & route optimisation
-- `POST /api/orders` now auto-assigns the active delivery boy whose `area` matches the customer's area when no `delivery_boy_id` is passed.
-- New `GET /api/area-staff` returns `{ area: { boy_id, boy_name } }` map.
-- Orders dialog auto-suggests the area's default boy on customer change with a visible hint badge ("Auto-assigning X for area Y" / "No active staff for area Y").
-- Deliveries page sorts area groups by staff-availability (has-staff first), then pending count desc, then alpha. Each area shows a Staff badge.
-- Dashboard "Pending by Area" rows now include the staff name (or amber "No staff assigned").
+**P2**
+- Multi-user per business (manager + staff roles).
+- API rate limiting per tenant by plan.
+- Public landing page describing plans.
+- Free-trial timer / grace period.
 
-## Updated (2026-05-29) — Maps, Exports, UPI & Auto-WhatsApp
-- **Route Map**: Deliveries page has a **"View Route"** button → modal lists ordered stops (by area route) → **"Open in Google Maps"** launches `maps.google.com/dir` URL with each customer address as a waypoint.
-- **Excel export** at `GET /api/reports/export/excel?year=&month=` — 2 sheets ("Customer Data" per-day rows, "Area Summary" totals). Reports → Monthly → **Excel** button.
-- **PDF bill** at `GET /api/reports/export/pdf?year=&month=&customer_id=` — branded ReportLab PDF with business logo, daily detail table, totals, UPI footer. Khata page → **PDF Bill** button.
-- **UPI payments**: BusinessProfile has new `upi_id` field. Khata page → **Pay Now (UPI)** opens `upi://pay?…` deep link, **Mark as Paid** records the full payment. UPI link is auto-embedded in WhatsApp bill messages.
-- **Bulk WhatsApp** at `/bulk-whatsapp?mode=bills|reminders|delivery-confirms` — opens a queue with per-row "Send" buttons and "Send All" (350ms-spaced window.open).
-- **Dashboard banners**: 3 conditional auto-WhatsApp banners — month-start bills (day ≤ 5), Sunday reminders, end-of-day delivery confirmations.
-- New endpoints: `GET /api/whatsapp/queue/bills|reminders|delivery-confirms`, `GET /api/whatsapp/banners`.
-
-## Updated (2026-02-11) — Business Onboarding & Settings
-- New `business_profile` singleton collection + `GET/PUT /api/business`
-- Onboarding gate: first login without a profile → forced to `/onboarding` form (name, owner, phone, city, default price, optional logo as base64)
-- New `/settings` page (Business Settings) editable anytime, in sidebar nav
-- Sidebar header now shows business name + city + uploaded logo (fallback to "AquaFlow")
-- Centralised WhatsApp templates in `lib/whatsapp.js`: bill (Khata), delivery confirmation (Deliveries), payment reminder (Customers with dues). All templates use the saved business name dynamically.
-
-## Backlog (next)
-- P1: Order history on customer detail page (API exists, UI pending)
-- P1: Auto-generate recurring orders (daily/weekly) via a scheduled job
-- P2: WhatsApp/SMS notifications on dispatch/delivery (Twilio / WhatsApp Cloud API)
-- P2: Export monthly revenue report as PDF/CSV
-- P2: Multi-admin accounts + roles (admin vs staff)
-- P2: Customer-facing order placement portal
-
-## Test Credentials
-See `/app/memory/test_credentials.md`.
-
-## Known Limitations
-- Recurring schedule setting is stored on customer but jobs are not auto-run yet
-- No WhatsApp/SMS integration (per user choice)
+## Next action items
+- Self-serve plan upgrade with Stripe playbook.
+- Public landing page with pricing for inbound conversion.
