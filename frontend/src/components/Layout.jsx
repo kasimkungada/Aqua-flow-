@@ -1,15 +1,16 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, Link } from "react-router-dom";
 import {
   LayoutDashboard, Users, ClipboardList, Truck, Wallet, Package, UserRound,
-  LogOut, Droplets, Menu, X, BarChart3, Settings,
+  LogOut, Droplets, Menu, X, BarChart3, Settings, Home, Crown,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
+import { api } from "../lib/api";
 import { Button } from "./ui/button";
 
 const NAV = [
-  { to: "/", label: "Dashboard", hindi: "डैशबोर्ड", icon: LayoutDashboard, testId: "nav-dashboard" },
+  { to: "/dashboard", label: "Dashboard", hindi: "डैशबोर्ड", icon: LayoutDashboard, testId: "nav-dashboard" },
   { to: "/orders", label: "Orders", hindi: "ऑर्डर", icon: ClipboardList, testId: "nav-orders" },
   { to: "/customers", label: "Customers", hindi: "ग्राहक", icon: Users, testId: "nav-customers" },
   { to: "/deliveries", label: "Deliveries", hindi: "वितरण", icon: Truck, testId: "nav-deliveries" },
@@ -25,9 +26,15 @@ export default function Layout({ children }) {
   const { business } = useBusiness();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const [bizMeta, setBizMeta] = useState(null);
+
+  useEffect(() => {
+    api.get("/auth/my-business").then((r) => setBizMeta(r.data)).catch(() => {});
+  }, []);
 
   const brandName = business?.business_name || "AquaFlow";
   const brandLogo = business?.logo_data_url;
+  const planLabel = bizMeta?.plan_label || "Free";
 
   const handleLogout = async () => {
     await logout();
@@ -44,17 +51,34 @@ export default function Layout({ children }) {
             <Droplets className="h-5 w-5" />
           )}
         </div>
-        <div className="min-w-0">
-          <div className="font-heading font-bold text-slate-900 leading-tight truncate max-w-[150px]" data-testid="brand-name">{brandName}</div>
-          <div className="text-[11px] uppercase tracking-wider text-slate-500">{business?.city ? business.city : "Water Delivery"}</div>
+        <div className="min-w-0 flex-1">
+          <div className="font-heading font-bold text-slate-900 leading-tight truncate" data-testid="brand-name">{brandName}</div>
+          <div className="flex items-center gap-1 text-[11px] text-slate-500">
+            <Crown className="h-3 w-3 text-amber-500" />
+            <span className="font-semibold text-slate-700">{planLabel}</span>
+            <span className="text-slate-400">plan</span>
+          </div>
         </div>
       </div>
+
+      {/* Simple Mode toggle button */}
+      <div className="p-3 border-b border-slate-200">
+        <Link to="/" onClick={() => setOpen(false)} data-testid="simple-mode-link">
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-2 border-2 border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold"
+          >
+            <Home className="h-4 w-4" /> Simple Mode
+          </Button>
+        </Link>
+      </div>
+
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {NAV.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
-            end={item.to === "/"}
+            end={item.to === "/dashboard"}
             onClick={() => setOpen(false)}
             data-testid={item.testId}
             className={({ isActive }) =>

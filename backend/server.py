@@ -13,6 +13,7 @@ from routes import router as api_router
 from reports import router as reports_router
 from exports import router as exports_router
 from whatsapp_routes import router as whatsapp_router
+from super_admin import router as super_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("aquaflow")
@@ -37,6 +38,7 @@ app.include_router(api_router)
 app.include_router(reports_router)
 app.include_router(exports_router)
 app.include_router(whatsapp_router)
+app.include_router(super_router)
 
 
 @app.get("/api/")

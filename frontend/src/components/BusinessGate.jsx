@@ -1,11 +1,19 @@
 import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
 
 // Redirects to /onboarding if user has no business profile yet.
-// Skips redirect for /onboarding itself.
+// Super admins bypass this gate entirely.
 export default function BusinessGate({ children }) {
+  const { user } = useAuth();
   const { business, bizReady } = useBusiness();
   const location = useLocation();
+
+  // Super admins should be redirected to their own console.
+  if (user && user.role === "super_admin") {
+    if (location.pathname !== "/super") return <Navigate to="/super" replace />;
+    return children;
+  }
 
   if (!bizReady) {
     return (

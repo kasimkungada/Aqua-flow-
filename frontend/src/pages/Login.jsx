@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate, Navigate, Link } from "react-router-dom";
 import { Droplets, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "../components/ui/button";
@@ -114,10 +114,17 @@ export default function Login() {
             </Button>
           </form>
 
-          <div className="mt-6 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div className="mt-6 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
             <div className="font-semibold text-slate-700">Demo credentials</div>
-            <div>Email: <code>admin@aquaflow.in</code></div>
-            <div>Password: <code>admin123</code></div>
+            <div>Owner: <code>admin@aquaflow.in</code> / <code>admin123</code></div>
+            <div>Super Admin: <code>super@aquaflow.in</code> / <code>super123</code></div>
+          </div>
+
+          <div className="mt-6 text-sm text-slate-600 text-center">
+            Naye ho?{" "}
+            <Link to="/signup" className="text-sky-700 font-semibold hover:underline" data-testid="goto-signup-link">
+              Apna business register karo
+            </Link>
           </div>
         </div>
       </div>
