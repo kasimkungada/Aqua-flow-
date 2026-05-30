@@ -18,17 +18,49 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class SignupRequest(BaseModel):
+    email: EmailStr
+    password: str
+    business_name: str
+    owner_name: str
+    phone: str
+    city: str
+    default_price_per_jar: float = 40.0
+    upi_id: Optional[str] = None
+
+
 class UserPublic(BaseModel):
     id: str
     email: str
     name: str
     role: str
+    business_id: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublic
+
+
+# ---------- Business Account (tenant) ----------
+PlanType = Literal["free", "basic", "pro"]
+
+PLAN_LIMITS = {
+    "free": {"customers": 50, "label": "Free"},
+    "basic": {"customers": 200, "label": "Basic"},
+    "pro": {"customers": 10**9, "label": "Pro"},
+}
+
+
+class BusinessAccount(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=new_id)
+    name: str
+    owner_user_id: str
+    plan: PlanType = "free"
+    active: bool = True
+    created_at: str = Field(default_factory=now_iso)
 
 
 # ---------- Customer ----------

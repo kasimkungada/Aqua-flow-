@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from auth import get_current_user
+from auth import get_current_user, require_business
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -23,7 +23,7 @@ async def _sum(db, coll: str, match: dict, field: str) -> float:
 
 
 @router.get("/daily")
-async def daily(request: Request, _=Depends(get_current_user)):
+async def daily(request: Request, _=Depends(require_business)):
     db = db_of(request)
     now = datetime.now(timezone.utc)
     start, end = _day_bounds(now)
@@ -76,7 +76,7 @@ async def daily(request: Request, _=Depends(get_current_user)):
 
 
 @router.get("/weekly")
-async def weekly(request: Request, _=Depends(get_current_user)):
+async def weekly(request: Request, _=Depends(require_business)):
     db = db_of(request)
     now = datetime.now(timezone.utc)
     week_start = (now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=6)).isoformat()
@@ -137,7 +137,7 @@ async def weekly(request: Request, _=Depends(get_current_user)):
 
 
 @router.get("/monthly")
-async def monthly(request: Request, _=Depends(get_current_user)):
+async def monthly(request: Request, _=Depends(require_business)):
     db = db_of(request)
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

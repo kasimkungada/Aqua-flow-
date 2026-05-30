@@ -18,7 +18,7 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image,
 )
 
-from auth import get_current_user
+from auth import get_current_user, require_business
 
 router = APIRouter(prefix="/api/reports/export", tags=["exports"])
 
@@ -36,10 +36,10 @@ def _month_range(year: int, month: int):
     return start.isoformat(), end.isoformat()
 
 
-async def _gather_customer_month(db, customer: dict, year: int, month: int):
+async def _gather_customer_month(db, customer: dict, year: int, month: int, business_id: str):
     cid = customer["id"]
     cursor = db.khata_entries.find(
-        {"customer_id": cid, "year": year, "month": month}, {"_id": 0}
+        {"customer_id": cid, "business_id": business_id, "year": year, "month": month}, {"_id": 0}
     )
     days = {}
     async for e in cursor:
@@ -64,6 +64,7 @@ async def _gather_customer_month(db, customer: dict, year: int, month: int):
     prev_pipe = [
         {"$match": {
             "customer_id": cid,
+            "business_id": business_id,
             "$or": [
                 {"year": {"$lt": year}},
                 {"$and": [{"year": year}, {"month": {"$lt": month}}]},
@@ -77,12 +78,12 @@ async def _gather_customer_month(db, customer: dict, year: int, month: int):
     prev_amount = round(prev_jars * price, 2)
     month_start, month_end = _month_range(year, month)
     prev_pay = await db.payments.aggregate([
-        {"$match": {"customer_id": cid, "created_at": {"$lt": month_start}}},
+        {"$match": {"customer_id": cid, "business_id": business_id, "created_at": {"$lt": month_start}}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
     ]).to_list(1)
     prev_payments = prev_pay[0]["total"] if prev_pay else 0
     month_pay = await db.payments.aggregate([
-        {"$match": {"customer_id": cid, "created_at": {"$gte": month_start, "$lt": month_end}}},
+        {"$match": {"customer_id": cid, "business_id": business_id, "created_at": {"$gte": month_start, "$lt": month_end}}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
     ]).to_list(1)
     month_payments = month_pay[0]["total"] if month_pay else 0
@@ -106,13 +107,13 @@ async def export_excel(
     year: int = Query(...),
     month: int = Query(...),
     request: Request = None,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     if month < 1 or month > 12:
         raise HTTPException(400, "Invalid month")
     db = db_of(request)
-    customers = await db.customers.find({}, {"_id": 0}).sort("area", 1).to_list(2000)
-    biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
+    customers = await db.customers.find({"business_id": _}, {"_id": 0}).sort("area", 1).to_list(2000)
+    biz = await db.business_profile.find_one({"business_id": _}) or {}
     biz_name = biz.get("business_name", "AquaFlow")
     month_label = datetime(year, month, 1).strftime("%B %Y")
 
@@ -136,7 +137,7 @@ async def export_excel(
     # Area summary aggregations
     area_summary = {}
     for cust in customers:
-        data = await _gather_customer_month(db, cust, year, month)
+        data = await _gather_customer_month(db, cust, year, month, _)
         a = cust.get("area") or "Unassigned"
         s = area_summary.setdefault(a, {"customers": 0, "jars": 0, "amount": 0, "due": 0})
         s["customers"] += 1
@@ -192,17 +193,17 @@ async def export_pdf(
     month: int = Query(...),
     customer_id: str = Query(...),
     request: Request = None,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     db = db_of(request)
-    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    customer = await db.customers.find_one({"id": customer_id, "business_id": _}, {"_id": 0})
     if not customer:
         raise HTTPException(404, "Customer not found")
-    biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
+    biz = await db.business_profile.find_one({"business_id": _}) or {}
     biz_name = biz.get("business_name", "AquaFlow")
     month_label = datetime(year, month, 1).strftime("%B %Y")
 
-    data = await _gather_customer_month(db, customer, year, month)
+    data = await _gather_customer_month(db, customer, year, month, _)
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(

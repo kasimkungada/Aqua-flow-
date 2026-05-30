@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from auth import get_current_user
+from auth import get_current_user, require_business
 
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
 
@@ -72,7 +72,7 @@ async def queue_bills(
     request: Request,
     year: int = Query(...),
     month: int = Query(...),
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     if month < 1 or month > 12:
         raise HTTPException(400, "Invalid month")
@@ -150,7 +150,7 @@ async def queue_bills(
 
 
 @router.get("/queue/reminders")
-async def queue_reminders(request: Request, _=Depends(get_current_user)):
+async def queue_reminders(request: Request, _=Depends(require_business)):
     db = db_of(request)
     biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
     biz_name = biz.get("business_name", "AquaFlow")
@@ -190,7 +190,7 @@ async def queue_reminders(request: Request, _=Depends(get_current_user)):
 async def queue_delivery_confirms(
     request: Request,
     date: Optional[str] = Query(None, description="YYYY-MM-DD (defaults to today UTC)"),
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     db = db_of(request)
     biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
@@ -239,7 +239,7 @@ async def queue_delivery_confirms(
 
 
 @router.get("/banners")
-async def dashboard_banners(request: Request, _=Depends(get_current_user)):
+async def dashboard_banners(request: Request, _=Depends(require_business)):
     """Counts for dashboard auto-WhatsApp banners."""
     db = db_of(request)
     now = datetime.now(timezone.utc)

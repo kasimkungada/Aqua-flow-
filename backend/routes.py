@@ -13,7 +13,8 @@ from models import (
     BusinessProfile, BusinessProfileUpsert,
     new_id, now_iso,
 )
-from auth import get_current_user
+from auth import get_current_user, require_business
+from models import PLAN_LIMITS
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -28,10 +29,10 @@ async def list_customers(
     request: Request,
     q: Optional[str] = None,
     area: Optional[str] = None,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     db = db_of(request)
-    query = {}
+    query = {"business_id": _}
     if q:
         query["$or"] = [
             {"name": {"$regex": q, "$options": "i"}},
@@ -42,119 +43,126 @@ async def list_customers(
     if area:
         query["area"] = area
     rows = await db.customers.find(query, {"_id": 0}).sort("created_at", -1).to_list(2000)
-    # Backfill area for legacy docs (defensive)
     for r in rows:
         r.setdefault("area", "")
     return rows
 
 
 @router.get("/customers/areas", response_model=List[str])
-async def list_customer_areas(request: Request, _=Depends(get_current_user)):
+async def list_customer_areas(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    areas = await db.customers.distinct("area")
+    areas = await db.customers.distinct("area", {"business_id": _})
     cleaned = sorted({a for a in areas if a})
     return cleaned
 
 
 @router.post("/customers", response_model=Customer)
-async def create_customer(payload: CustomerCreate, request: Request, _=Depends(get_current_user)):
+async def create_customer(payload: CustomerCreate, request: Request, _=Depends(require_business)):
     db = db_of(request)
+    # Plan limit (soft enforcement: hard block at limit)
+    biz = await db.business_accounts.find_one({"id": _}, {"_id": 0})
+    plan = (biz or {}).get("plan", "free")
+    limit = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])["customers"]
+    count = await db.customers.count_documents({"business_id": _})
+    if count >= limit:
+        raise HTTPException(403, f"Customer limit reached for {plan} plan ({limit}). Please upgrade.")
     cust = Customer(**payload.model_dump())
-    await db.customers.insert_one(cust.model_dump())
+    doc = {**cust.model_dump(), "business_id": _}
+    await db.customers.insert_one(doc)
     return cust
 
 
 @router.get("/customers/{customer_id}", response_model=Customer)
-async def get_customer(customer_id: str, request: Request, _=Depends(get_current_user)):
+async def get_customer(customer_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    row = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    row = await db.customers.find_one({"id": customer_id, "business_id": _}, {"_id": 0})
     if not row:
         raise HTTPException(404, "Customer not found")
     return row
 
 
 @router.patch("/customers/{customer_id}", response_model=Customer)
-async def update_customer(customer_id: str, payload: CustomerUpdate, request: Request, _=Depends(get_current_user)):
+async def update_customer(customer_id: str, payload: CustomerUpdate, request: Request, _=Depends(require_business)):
     db = db_of(request)
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     if updates:
-        await db.customers.update_one({"id": customer_id}, {"$set": updates})
-    row = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+        await db.customers.update_one({"id": customer_id, "business_id": _}, {"$set": updates})
+    row = await db.customers.find_one({"id": customer_id, "business_id": _}, {"_id": 0})
     if not row:
         raise HTTPException(404, "Customer not found")
     return row
 
 
 @router.delete("/customers/{customer_id}")
-async def delete_customer(customer_id: str, request: Request, _=Depends(get_current_user)):
+async def delete_customer(customer_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    res = await db.customers.delete_one({"id": customer_id})
+    res = await db.customers.delete_one({"id": customer_id, "business_id": _})
     if res.deleted_count == 0:
         raise HTTPException(404, "Customer not found")
     return {"ok": True}
 
 
 @router.get("/customers/{customer_id}/orders", response_model=List[Order])
-async def customer_orders(customer_id: str, request: Request, _=Depends(get_current_user)):
+async def customer_orders(customer_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    rows = await db.orders.find({"customer_id": customer_id}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    rows = await db.orders.find({"customer_id": customer_id, "business_id": _}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return rows
 
 
 @router.get("/customers/{customer_id}/payments", response_model=List[Payment])
-async def customer_payments(customer_id: str, request: Request, _=Depends(get_current_user)):
+async def customer_payments(customer_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    rows = await db.payments.find({"customer_id": customer_id}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    rows = await db.payments.find({"customer_id": customer_id, "business_id": _}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return rows
 
 
 # ---------------- Delivery Boys ----------------
 @router.get("/delivery-boys", response_model=List[DeliveryBoy])
-async def list_delivery_boys(request: Request, _=Depends(get_current_user)):
+async def list_delivery_boys(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    rows = await db.delivery_boys.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    rows = await db.delivery_boys.find({"business_id": _}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return rows
 
 
 @router.post("/delivery-boys", response_model=DeliveryBoy)
-async def create_delivery_boy(payload: DeliveryBoyCreate, request: Request, _=Depends(get_current_user)):
+async def create_delivery_boy(payload: DeliveryBoyCreate, request: Request, _=Depends(require_business)):
     db = db_of(request)
     boy = DeliveryBoy(**payload.model_dump())
-    await db.delivery_boys.insert_one(boy.model_dump())
+    doc = {**boy.model_dump(), "business_id": _}
+    await db.delivery_boys.insert_one(doc)
     return boy
 
 
 @router.patch("/delivery-boys/{boy_id}", response_model=DeliveryBoy)
-async def update_delivery_boy(boy_id: str, payload: DeliveryBoyUpdate, request: Request, _=Depends(get_current_user)):
+async def update_delivery_boy(boy_id: str, payload: DeliveryBoyUpdate, request: Request, _=Depends(require_business)):
     db = db_of(request)
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     if updates:
-        await db.delivery_boys.update_one({"id": boy_id}, {"$set": updates})
-    row = await db.delivery_boys.find_one({"id": boy_id}, {"_id": 0})
+        await db.delivery_boys.update_one({"id": boy_id, "business_id": _}, {"$set": updates})
+    row = await db.delivery_boys.find_one({"id": boy_id, "business_id": _}, {"_id": 0})
     if not row:
         raise HTTPException(404, "Delivery boy not found")
     return row
 
 
 @router.delete("/delivery-boys/{boy_id}")
-async def delete_delivery_boy(boy_id: str, request: Request, _=Depends(get_current_user)):
+async def delete_delivery_boy(boy_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    res = await db.delivery_boys.delete_one({"id": boy_id})
+    res = await db.delivery_boys.delete_one({"id": boy_id, "business_id": _})
     if res.deleted_count == 0:
         raise HTTPException(404, "Delivery boy not found")
     return {"ok": True}
 
 
 @router.get("/area-staff")
-async def area_staff(request: Request, _=Depends(get_current_user)):
-    """Map each customer-area to the active delivery boy serving that area (first match)."""
+async def area_staff(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    customer_areas = await db.customers.distinct("area")
+    customer_areas = await db.customers.distinct("area", {"business_id": _})
     customer_areas = [a for a in customer_areas if a]
     result = {}
     for area in customer_areas:
         boy = await db.delivery_boys.find_one(
-            {"area": area, "active": True}, {"_id": 0, "id": 1, "name": 1}
+            {"area": area, "active": True, "business_id": _}, {"_id": 0, "id": 1, "name": 1}
         )
         if boy:
             result[area] = {"boy_id": boy["id"], "boy_name": boy["name"]}
@@ -172,10 +180,10 @@ async def list_orders(
     delivery_boy_id: Optional[str] = None,
     area: Optional[str] = None,
     limit: int = Query(default=500, le=2000),
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     db = db_of(request)
-    query = {}
+    query = {"business_id": _}
     if status and status != "all":
         query["status"] = status
     if customer_id:
@@ -191,24 +199,23 @@ async def list_orders(
 
 
 @router.post("/orders", response_model=Order)
-async def create_order(payload: OrderCreate, request: Request, _=Depends(get_current_user)):
+async def create_order(payload: OrderCreate, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    customer = await db.customers.find_one({"id": payload.customer_id}, {"_id": 0})
+    customer = await db.customers.find_one({"id": payload.customer_id, "business_id": _}, {"_id": 0})
     if not customer:
         raise HTTPException(404, "Customer not found")
     price = payload.price_per_jar if payload.price_per_jar is not None else customer.get("price_per_jar", 40.0)
     delivery_boy_id = payload.delivery_boy_id
     delivery_boy_name = None
     if not delivery_boy_id and customer.get("area"):
-        # Auto-assign: find an active delivery boy serving this area
         auto = await db.delivery_boys.find_one(
-            {"area": customer["area"], "active": True}, {"_id": 0}
+            {"area": customer["area"], "active": True, "business_id": _}, {"_id": 0}
         )
         if auto:
             delivery_boy_id = auto["id"]
             delivery_boy_name = auto["name"]
     if delivery_boy_id and not delivery_boy_name:
-        boy = await db.delivery_boys.find_one({"id": delivery_boy_id}, {"_id": 0})
+        boy = await db.delivery_boys.find_one({"id": delivery_boy_id, "business_id": _}, {"_id": 0})
         if boy:
             delivery_boy_name = boy["name"]
     order = Order(
@@ -225,19 +232,19 @@ async def create_order(payload: OrderCreate, request: Request, _=Depends(get_cur
         scheduled_date=payload.scheduled_date or now_iso(),
         notes=payload.notes or "",
     )
-    await db.orders.insert_one(order.model_dump())
-    # Increase outstanding balance
+    doc = {**order.model_dump(), "business_id": _}
+    await db.orders.insert_one(doc)
     await db.customers.update_one(
-        {"id": customer["id"]},
+        {"id": customer["id"], "business_id": _},
         {"$inc": {"balance_due": order.total_amount}}
     )
     return order
 
 
 @router.patch("/orders/{order_id}", response_model=Order)
-async def update_order(order_id: str, payload: OrderUpdate, request: Request, _=Depends(get_current_user)):
+async def update_order(order_id: str, payload: OrderUpdate, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one({"id": order_id, "business_id": _}, {"_id": 0})
     if not order:
         raise HTTPException(404, "Order not found")
     updates = {}
@@ -245,17 +252,16 @@ async def update_order(order_id: str, payload: OrderUpdate, request: Request, _=
         updates["status"] = payload.status
         if payload.status == "delivered" and not order.get("delivered_at"):
             updates["delivered_at"] = now_iso()
-            # inventory: decrement full jars, increment empty
-            inv = await db.inventory.find_one({"_id": "singleton"})
+            inv = await db.inventory.find_one({"business_id": _})
             if inv:
                 await db.inventory.update_one(
-                    {"_id": "singleton"},
+                    {"business_id": _},
                     {"$inc": {"full_jars": -order["jar_quantity"], "empty_jars": order["jar_quantity"]},
                      "$set": {"updated_at": now_iso()}}
                 )
     if payload.delivery_boy_id is not None:
         updates["delivery_boy_id"] = payload.delivery_boy_id
-        boy = await db.delivery_boys.find_one({"id": payload.delivery_boy_id}, {"_id": 0})
+        boy = await db.delivery_boys.find_one({"id": payload.delivery_boy_id, "business_id": _}, {"_id": 0})
         updates["delivery_boy_name"] = boy["name"] if boy else None
     if payload.jar_quantity is not None:
         price = order["price_per_jar"]
@@ -264,45 +270,44 @@ async def update_order(order_id: str, payload: OrderUpdate, request: Request, _=
         updates["jar_quantity"] = payload.jar_quantity
         updates["total_amount"] = new_total
         await db.customers.update_one(
-            {"id": order["customer_id"]},
+            {"id": order["customer_id"], "business_id": _},
             {"$inc": {"balance_due": diff}}
         )
     if payload.notes is not None:
         updates["notes"] = payload.notes
     if updates:
-        await db.orders.update_one({"id": order_id}, {"$set": updates})
-    row = await db.orders.find_one({"id": order_id}, {"_id": 0})
+        await db.orders.update_one({"id": order_id, "business_id": _}, {"$set": updates})
+    row = await db.orders.find_one({"id": order_id, "business_id": _}, {"_id": 0})
     return row
 
 
 @router.delete("/orders/{order_id}")
-async def delete_order(order_id: str, request: Request, _=Depends(get_current_user)):
+async def delete_order(order_id: str, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one({"id": order_id, "business_id": _}, {"_id": 0})
     if not order:
         raise HTTPException(404, "Order not found")
-    # Revert balance if unpaid/partial
     if order.get("payment_status") != "paid":
         await db.customers.update_one(
-            {"id": order["customer_id"]},
+            {"id": order["customer_id"], "business_id": _},
             {"$inc": {"balance_due": -order["total_amount"]}}
         )
-    await db.orders.delete_one({"id": order_id})
+    await db.orders.delete_one({"id": order_id, "business_id": _})
     return {"ok": True}
 
 
 # ---------------- Payments ----------------
 @router.get("/payments", response_model=List[Payment])
-async def list_payments(request: Request, _=Depends(get_current_user)):
+async def list_payments(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    rows = await db.payments.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    rows = await db.payments.find({"business_id": _}, {"_id": 0}).sort("created_at", -1).to_list(1000)
     return rows
 
 
 @router.post("/payments", response_model=Payment)
-async def create_payment(payload: PaymentCreate, request: Request, _=Depends(get_current_user)):
+async def create_payment(payload: PaymentCreate, request: Request, _=Depends(require_business)):
     db = db_of(request)
-    customer = await db.customers.find_one({"id": payload.customer_id}, {"_id": 0})
+    customer = await db.customers.find_one({"id": payload.customer_id, "business_id": _}, {"_id": 0})
     if not customer:
         raise HTTPException(404, "Customer not found")
     pay = Payment(
@@ -313,68 +318,71 @@ async def create_payment(payload: PaymentCreate, request: Request, _=Depends(get
         mode=payload.mode,
         note=payload.note or "",
     )
-    await db.payments.insert_one(pay.model_dump())
+    doc = {**pay.model_dump(), "business_id": _}
+    await db.payments.insert_one(doc)
     await db.customers.update_one(
-        {"id": customer["id"]},
+        {"id": customer["id"], "business_id": _},
         {"$inc": {"balance_due": -payload.amount}}
     )
     if payload.order_id:
-        order = await db.orders.find_one({"id": payload.order_id}, {"_id": 0})
+        order = await db.orders.find_one({"id": payload.order_id, "business_id": _}, {"_id": 0})
         if order:
             agg = db.payments.aggregate([
-                {"$match": {"order_id": payload.order_id}},
+                {"$match": {"order_id": payload.order_id, "business_id": _}},
                 {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
             ])
             agg_docs = await agg.to_list(1)
             paid_total = agg_docs[0]["total"] if agg_docs else 0
             new_status = "paid" if paid_total >= order["total_amount"] else "partial"
             await db.orders.update_one(
-                {"id": payload.order_id}, {"$set": {"payment_status": new_status}}
+                {"id": payload.order_id, "business_id": _}, {"$set": {"payment_status": new_status}}
             )
     return pay
 
 
 # ---------------- Inventory ----------------
 @router.get("/inventory", response_model=Inventory)
-async def get_inventory(request: Request, _=Depends(get_current_user)):
+async def get_inventory(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    inv = await db.inventory.find_one({"_id": "singleton"})
+    inv = await db.inventory.find_one({"business_id": _})
     if not inv:
         data = Inventory().model_dump()
-        await db.inventory.insert_one({"_id": "singleton", **data})
+        await db.inventory.insert_one({"business_id": _, **data})
         return data
     inv.pop("_id", None)
+    inv.pop("business_id", None)
     return inv
 
 
 @router.patch("/inventory", response_model=Inventory)
-async def update_inventory(payload: InventoryUpdate, request: Request, _=Depends(get_current_user)):
+async def update_inventory(payload: InventoryUpdate, request: Request, _=Depends(require_business)):
     db = db_of(request)
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     updates["updated_at"] = now_iso()
     await db.inventory.update_one(
-        {"_id": "singleton"}, {"$set": updates}, upsert=True
+        {"business_id": _}, {"$set": {**updates, "business_id": _}}, upsert=True
     )
-    inv = await db.inventory.find_one({"_id": "singleton"})
+    inv = await db.inventory.find_one({"business_id": _})
     inv.pop("_id", None)
+    inv.pop("business_id", None)
     return inv
 
 
 # ---------------- Dashboard ----------------
 @router.get("/dashboard/stats")
-async def dashboard_stats(request: Request, _=Depends(get_current_user)):
+async def dashboard_stats(request: Request, _=Depends(require_business)):
     db = db_of(request)
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
 
-    total_orders = await db.orders.count_documents({})
-    pending_deliveries = await db.orders.count_documents({"status": {"$in": ["pending", "dispatched"]}})
-    active_customers = await db.customers.count_documents({})
-    delivery_boys = await db.delivery_boys.count_documents({"active": True})
+    total_orders = await db.orders.count_documents({"business_id": _})
+    pending_deliveries = await db.orders.count_documents({"business_id": _, "status": {"$in": ["pending", "dispatched"]}})
+    active_customers = await db.customers.count_documents({"business_id": _})
+    delivery_boys = await db.delivery_boys.count_documents({"business_id": _, "active": True})
 
     # Revenue from payments this month
     revenue_pipeline = [
-        {"$match": {"created_at": {"$gte": month_start}}},
+        {"$match": {"business_id": _, "created_at": {"$gte": month_start}}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
     ]
     rev_cur = db.payments.aggregate(revenue_pipeline)
@@ -382,22 +390,28 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
     monthly_revenue = rev_docs[0]["total"] if rev_docs else 0
 
     # Outstanding dues
-    dues_pipeline = [{"$group": {"_id": None, "total": {"$sum": "$balance_due"}}}]
+    dues_pipeline = [
+        {"$match": {"business_id": _}},
+        {"$group": {"_id": None, "total": {"$sum": "$balance_due"}}},
+    ]
     dues_cur = db.customers.aggregate(dues_pipeline)
     dues_docs = await dues_cur.to_list(1)
     outstanding_dues = dues_docs[0]["total"] if dues_docs else 0
 
     # Inventory
-    inv = await db.inventory.find_one({"_id": "singleton"}) or {}
+    inv = await db.inventory.find_one({"business_id": _}) or {}
     full_jars = inv.get("full_jars", 0)
     low_stock = full_jars <= inv.get("low_stock_threshold", 20)
 
     # Recent orders
-    recent = await db.orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(10)
+    recent = await db.orders.find({"business_id": _}, {"_id": 0}).sort("created_at", -1).to_list(10)
 
     # Status counts
     status_counts = {"pending": 0, "dispatched": 0, "delivered": 0, "cancelled": 0}
-    async for doc in db.orders.aggregate([{"$group": {"_id": "$status", "count": {"$sum": 1}}}]):
+    async for doc in db.orders.aggregate([
+        {"$match": {"business_id": _}},
+        {"$group": {"_id": "$status", "count": {"$sum": 1}}},
+    ]):
         if doc["_id"] in status_counts:
             status_counts[doc["_id"]] = doc["count"]
 
@@ -409,6 +423,7 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
         start = (day - timedelta(days=i)).isoformat()
         end = (day - timedelta(days=i - 1)).isoformat()
         count = await db.orders.count_documents({
+            "business_id": _,
             "status": "delivered",
             "delivered_at": {"$gte": start, "$lt": end},
         })
@@ -416,24 +431,22 @@ async def dashboard_stats(request: Request, _=Depends(get_current_user)):
 
     # Area-wise pending deliveries with assigned staff
     area_pipeline = [
-        {"$match": {"status": {"$in": ["pending", "dispatched"]}}},
+        {"$match": {"business_id": _, "status": {"$in": ["pending", "dispatched"]}}},
         {"$group": {"_id": "$customer_area", "count": {"$sum": 1}}},
     ]
     raw_areas = []
     async for doc in db.orders.aggregate(area_pipeline):
         raw_areas.append({"area": doc["_id"] or "Unassigned", "count": doc["count"]})
-    # Attach staff name (active boy serving that area) — for route ordering & UI
     area_pending = []
     for a in raw_areas:
         staff_name = None
         if a["area"] and a["area"] != "Unassigned":
             boy = await db.delivery_boys.find_one(
-                {"area": a["area"], "active": True}, {"_id": 0, "name": 1}
+                {"area": a["area"], "active": True, "business_id": _}, {"_id": 0, "name": 1}
             )
             if boy:
                 staff_name = boy["name"]
         area_pending.append({**a, "staff_name": staff_name})
-    # Order: has-staff first, then descending count, then area name
     area_pending.sort(
         key=lambda x: (0 if x["staff_name"] else 1, -x["count"], x["area"])
     )
@@ -474,21 +487,20 @@ async def get_khata(
     year: int,
     month: int,
     request: Request,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     if month < 1 or month > 12:
         raise HTTPException(400, "Invalid month")
     db = db_of(request)
-    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    customer = await db.customers.find_one({"id": customer_id, "business_id": _}, {"_id": 0})
     if not customer:
         raise HTTPException(404, "Customer not found")
 
     days_in_month = calendar.monthrange(year, month)[1]
     price = customer.get("price_per_jar", 40.0)
 
-    # Fetch entries
     cursor = db.khata_entries.find(
-        {"customer_id": customer_id, "year": year, "month": month}, {"_id": 0}
+        {"customer_id": customer_id, "business_id": _, "year": year, "month": month}, {"_id": 0}
     )
     by_day = {}
     async for e in cursor:
@@ -520,6 +532,7 @@ async def get_khata(
     prev_pipeline = [
         {"$match": {
             "customer_id": customer_id,
+            "business_id": _,
             "$or": [
                 {"year": {"$lt": year}},
                 {"$and": [{"year": year}, {"month": {"$lt": month}}]},
@@ -532,16 +545,15 @@ async def get_khata(
     prev_amount = round(prev_jars * price, 2)
 
     prev_payments_pipeline = [
-        {"$match": {"customer_id": customer_id, "created_at": {"$lt": month_start}}},
+        {"$match": {"customer_id": customer_id, "business_id": _, "created_at": {"$lt": month_start}}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
     ]
     prev_pay_docs = await db.payments.aggregate(prev_payments_pipeline).to_list(1)
     prev_payments = prev_pay_docs[0]["total"] if prev_pay_docs else 0
     prev_due = round(prev_amount - prev_payments, 2)
 
-    # Payments in this month
     mp_pipeline = [
-        {"$match": {"customer_id": customer_id, "created_at": {"$gte": month_start, "$lt": month_end}}},
+        {"$match": {"customer_id": customer_id, "business_id": _, "created_at": {"$gte": month_start, "$lt": month_end}}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
     ]
     mp_docs = await db.payments.aggregate(mp_pipeline).to_list(1)
@@ -570,10 +582,10 @@ async def upsert_khata(
     customer_id: str,
     payload: KhataEntryUpsert,
     request: Request,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     db = db_of(request)
-    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    customer = await db.customers.find_one({"id": customer_id, "business_id": _}, {"_id": 0})
     if not customer:
         raise HTTPException(404, "Customer not found")
     if payload.month < 1 or payload.month > 12:
@@ -584,6 +596,7 @@ async def upsert_khata(
 
     key = {
         "customer_id": customer_id,
+        "business_id": _,
         "year": payload.year,
         "month": payload.month,
         "day": payload.day,
@@ -611,9 +624,9 @@ LOGO_MAX_BYTES = 1_500_000  # ~1.5 MB after base64 encoding
 
 
 @router.get("/business")
-async def get_business(request: Request, _=Depends(get_current_user)):
+async def get_business(request: Request, _=Depends(require_business)):
     db = db_of(request)
-    doc = await db.business_profile.find_one({"_id": "singleton"})
+    doc = await db.business_profile.find_one({"business_id": _})
     if not doc:
         return None
     doc.pop("_id", None)
@@ -624,14 +637,14 @@ async def get_business(request: Request, _=Depends(get_current_user)):
 async def upsert_business(
     payload: BusinessProfileUpsert,
     request: Request,
-    _=Depends(get_current_user),
+    _=Depends(require_business),
 ):
     if payload.logo_data_url and len(payload.logo_data_url) > LOGO_MAX_BYTES:
         raise HTTPException(400, "Logo too large (max ~1MB)")
     db = db_of(request)
     profile = BusinessProfile(**payload.model_dump())
-    doc = profile.model_dump()
+    doc = {**profile.model_dump(), "business_id": _}
     await db.business_profile.update_one(
-        {"_id": "singleton"}, {"$set": doc}, upsert=True
+        {"business_id": _}, {"$set": doc}, upsert=True
     )
     return doc
