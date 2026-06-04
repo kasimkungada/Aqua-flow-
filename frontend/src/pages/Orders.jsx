@@ -134,7 +134,7 @@ export default function Orders() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-            Orders <span className="text-slate-400 font-normal">(ऑर्डर)</span>
+            Orders
           </h1>
           <p className="text-slate-600 mt-1">Create, assign & track every jar delivery.</p>
         </div>
@@ -150,7 +150,7 @@ export default function Orders() {
             </DialogHeader>
             <form onSubmit={save} className="space-y-4">
               <div className="space-y-2">
-                <Label>Customer / ग्राहक</Label>
+                <Label>Customer</Label>
                 <Select value={form.customer_id} onValueChange={onCustomerChange}>
                   <SelectTrigger data-testid="order-customer-select"><SelectValue placeholder="Select a customer" /></SelectTrigger>
                   <SelectContent>

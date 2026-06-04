@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
-import { Droplets, Upload, ImageIcon, X } from "lucide-react";
+import { Droplets, Upload, ImageIcon, X, ArrowRight, Check } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Card } from "../components/ui/card";
 import { useBusiness } from "../context/BusinessContext";
 import { useAuth } from "../context/AuthContext";
+import { useLang } from "../i18n/LanguageContext";
 import { formatApiError } from "../lib/api";
 import { toast } from "sonner";
 
@@ -15,13 +16,16 @@ const MAX_LOGO_BYTES = 1_000_000; // ~1MB
 export default function Onboarding() {
   const { user, ready } = useAuth();
   const { business, bizReady, save } = useBusiness();
+  const { lang, setLanguage, languages, t } = useLang();
   const nav = useNavigate();
+  const [step, setStep] = useState(1); // 1 = language, 2 = business form
   const [form, setForm] = useState({
     business_name: "",
     owner_name: "",
     phone: "",
     city: "",
     default_price_per_jar: 40,
+    upi_id: "",
     logo_data_url: "",
   });
   const [saving, setSaving] = useState(false);
@@ -58,8 +62,9 @@ export default function Onboarding() {
       await save({
         ...form,
         default_price_per_jar: Number(form.default_price_per_jar) || 40,
+        language: lang,
       });
-      toast.success("Business profile saved");
+      toast.success(t("common.save"));
       nav("/");
     } catch (err) {
       toast.error(formatApiError(err));
@@ -68,6 +73,69 @@ export default function Onboarding() {
     }
   };
 
+  // ---- Step 1: Language picker ----
+  if (step === 1) {
+    return (
+      <div className="min-h-screen water-gradient flex items-center justify-center p-4 sm:p-8">
+        <Card className="w-full max-w-2xl bg-white border-slate-200 rounded-2xl shadow-lg p-6 sm:p-10"
+          data-testid="onboarding-language-step">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="h-11 w-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+              <Droplets className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                {t("common.appName")} · Step 1 / 2
+              </div>
+              <div className="font-heading text-xl font-bold text-slate-900">
+                {t("onboarding.chooseLang")}
+              </div>
+            </div>
+          </div>
+          <p className="text-slate-600 mt-2">{t("onboarding.langSubtitle")}</p>
+
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3" data-testid="language-grid">
+            {languages.map((l) => {
+              const active = l.code === lang;
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setLanguage(l.code)}
+                  data-testid={`lang-option-${l.code}`}
+                  className={`group h-24 rounded-xl border-2 px-3 text-left transition-all ${
+                    active
+                      ? "bg-sky-50 border-sky-500 ring-2 ring-sky-200"
+                      : "bg-white border-slate-200 hover:border-sky-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-3xl leading-none">{l.flag}</span>
+                    {active && <Check className="h-4 w-4 text-sky-600" />}
+                  </div>
+                  <div className="mt-2 font-heading font-semibold text-slate-900 text-sm">{l.name}</div>
+                  <div className="text-xs text-slate-500 truncate">{l.native}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-8 flex justify-end">
+            <Button
+              type="button"
+              onClick={() => setStep(2)}
+              className="bg-sky-600 hover:bg-sky-700 h-11 px-6 font-semibold"
+              data-testid="onboarding-continue-button"
+            >
+              {t("onboarding.continue")} <ArrowRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // ---- Step 2: Business form ----
   return (
     <div className="min-h-screen water-gradient flex items-center justify-center p-4 sm:p-8">
       <Card className="w-full max-w-2xl bg-white border-slate-200 rounded-2xl shadow-lg p-6 sm:p-10"
@@ -77,59 +145,55 @@ export default function Onboarding() {
             <Droplets className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Welcome</div>
-            <div className="font-heading text-xl font-bold text-slate-900">Set up your business</div>
+            <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
+              {t("onboarding.welcome")} · Step 2 / 2
+            </div>
+            <div className="font-heading text-xl font-bold text-slate-900">{t("onboarding.setupTitle")}</div>
           </div>
         </div>
-        <p className="text-slate-600 mt-2">
-          Tell us about your water business — we'll personalise the app, bills, and WhatsApp messages.
-          <span className="block text-sm text-slate-500 mt-1">अपना व्यवसाय बताएं — हम बिल और मैसेज आपके नाम से भेजेंगे।</span>
-        </p>
+        <p className="text-slate-600 mt-2">{t("onboarding.subtitle")}</p>
 
         <form onSubmit={submit} className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-5" data-testid="onboarding-form">
           <div className="space-y-2 sm:col-span-2">
-            <Label>Business Name / व्यवसाय का नाम</Label>
+            <Label>{t("signup.businessName")}</Label>
             <Input required value={form.business_name}
               onChange={(e) => setForm({ ...form, business_name: e.target.value })}
-              placeholder="e.g. Suhana Water Supply"
               data-testid="biz-name-input" className="h-11" />
           </div>
           <div className="space-y-2">
-            <Label>Owner Name / मालिक का नाम</Label>
+            <Label>{t("signup.ownerName")}</Label>
             <Input required value={form.owner_name}
               onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
               data-testid="biz-owner-input" className="h-11" />
           </div>
           <div className="space-y-2">
-            <Label>Phone Number / फ़ोन नंबर</Label>
+            <Label>{t("signup.phone")}</Label>
             <Input required value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="10-digit mobile"
               data-testid="biz-phone-input" className="h-11" />
           </div>
           <div className="space-y-2">
-            <Label>City / Area — शहर / इलाका</Label>
+            <Label>{t("signup.city")}</Label>
             <Input required value={form.city}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
               data-testid="biz-city-input" className="h-11" />
           </div>
           <div className="space-y-2">
-            <Label>Default Price per Jar (₹) — प्रति जार</Label>
+            <Label>{t("onboarding.defaultPrice")}</Label>
             <Input type="number" min="1" step="0.5" required value={form.default_price_per_jar}
               onChange={(e) => setForm({ ...form, default_price_per_jar: e.target.value })}
               data-testid="biz-price-input" className="h-11" />
           </div>
 
           <div className="sm:col-span-2 space-y-2">
-            <Label>UPI ID (optional) — UPI आईडी</Label>
+            <Label>{t("signup.upiOptional")}</Label>
             <Input value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })}
               placeholder="yourname@okaxis"
               data-testid="biz-upi-input" className="h-11" />
-            <div className="text-xs text-slate-500">Used in WhatsApp bills as a "Pay Now" link. Leave blank to skip.</div>
           </div>
 
           <div className="sm:col-span-2 space-y-2">
-            <Label>Business Logo (optional) — लोगो</Label>
+            <Label>{t("onboarding.logo")}</Label>
             <div className="flex items-center gap-4">
               <div className="h-20 w-20 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
                 {logoPreview ? (
@@ -154,14 +218,16 @@ export default function Onboarding() {
                 )}
               </div>
             </div>
-            <div className="text-xs text-slate-500">PNG / JPG up to 1MB. Used on bills & headers.</div>
           </div>
 
-          <div className="sm:col-span-2 flex justify-end pt-2">
+          <div className="sm:col-span-2 flex justify-between pt-2">
+            <Button type="button" variant="outline" onClick={() => setStep(1)} data-testid="onboarding-back-button">
+              ← {t("settings.appLanguage")}
+            </Button>
             <Button type="submit" disabled={saving}
               className="bg-sky-600 hover:bg-sky-700 text-white h-11 px-6 font-semibold"
               data-testid="biz-save-start-button">
-              {saving ? "Saving…" : "Save & Start →"}
+              {saving ? t("common.saving") : t("onboarding.saveStart")} <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           </div>
         </form>

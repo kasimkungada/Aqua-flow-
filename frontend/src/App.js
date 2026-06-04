@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { BusinessProvider } from "@/context/BusinessContext";
+import { LanguageProvider } from "@/i18n/LanguageContext";
+import LanguageBridge from "@/i18n/LanguageBridge";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import BusinessGate from "@/components/BusinessGate";
 import Layout from "@/components/Layout";
@@ -72,7 +74,9 @@ function App() {
     <div className="App">
       <AuthProvider>
         <BusinessProvider>
-          <BrowserRouter>
+          <LanguageProvider>
+            <LanguageBridge />
+            <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
@@ -93,6 +97,7 @@ function App() {
             </Routes>
             <Toaster richColors position="top-right" />
           </BrowserRouter>
+          </LanguageProvider>
         </BusinessProvider>
       </AuthProvider>
     </div>

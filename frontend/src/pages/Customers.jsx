@@ -129,7 +129,7 @@ export default function Customers() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-            Customers <span className="text-slate-400 font-normal">(ग्राहक)</span>
+            Customers
           </h1>
           <p className="text-slate-600 mt-1">Manage your regulars — naam, pata, aur jar schedule.</p>
         </div>
@@ -152,7 +152,7 @@ export default function Customers() {
                     data-testid="customer-name-input" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Phone / फ़ोन</Label>
+                  <Label>Phone</Label>
                   <Input required value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     data-testid="customer-phone-input" />

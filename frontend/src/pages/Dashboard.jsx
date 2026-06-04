@@ -5,11 +5,12 @@ import {
   AlertTriangle, Package, IndianRupee, Sparkles, MessageSquare, BellRing, FileText,
 } from "lucide-react";
 import { api, inr } from "../lib/api";
+import { useT } from "../i18n/LanguageContext";
 import StatusBadge from "../components/StatusBadge";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 
-function StatCard({ icon: Icon, label, hindi, value, accent, testId }) {
+function StatCard({ icon: Icon, label, value, accent, testId }) {
   return (
     <Card
       data-testid={testId}
@@ -20,7 +21,6 @@ function StatCard({ icon: Icon, label, hindi, value, accent, testId }) {
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             {label}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{hindi}</div>
         </div>
         <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${accent}`}>
           <Icon className="h-5 w-5" />
@@ -34,6 +34,7 @@ function StatCard({ icon: Icon, label, hindi, value, accent, testId }) {
 }
 
 export default function Dashboard() {
+  const t = useT();
   const [stats, setStats] = useState(null);
   const [banners, setBanners] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -66,24 +67,24 @@ export default function Dashboard() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-100 rounded-full px-2.5 py-1">
-            <Sparkles className="h-3.5 w-3.5" /> Live overview
+            <Sparkles className="h-3.5 w-3.5" /> {t("dash.liveOverview")}
           </div>
           <h1 className="mt-3 text-3xl sm:text-4xl font-heading font-bold text-slate-900 tracking-tight">
-            Dashboard <span className="text-slate-400 font-normal">(डैशबोर्ड)</span>
+            {t("nav.dashboard")}
           </h1>
           <p className="text-slate-600 mt-1">
-            Aaj ka business snapshot — your orders, customers & khata in one view.
+            {t("dash.snapshot")}
           </p>
         </div>
         <div className="flex gap-2">
           <Link to="/orders">
             <Button variant="outline" data-testid="view-orders-cta">
-              View Orders <ArrowUpRight className="h-4 w-4 ml-1" />
+              {t("dash.viewOrders")} <ArrowUpRight className="h-4 w-4 ml-1" />
             </Button>
           </Link>
           <Link to="/customers">
             <Button className="bg-sky-600 hover:bg-sky-700" data-testid="add-customer-cta">
-              + New Customer
+              {t("dash.newCustomer")}
             </Button>
           </Link>
         </div>
@@ -93,32 +94,28 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={ClipboardList}
-          label="Total Orders"
-          hindi="कुल ऑर्डर"
+          label={t("dash.totalOrders")}
           value={stats.total_orders}
           accent="bg-sky-50 text-sky-700"
           testId="stat-total-orders"
         />
         <StatCard
           icon={Users}
-          label="Active Customers"
-          hindi="सक्रिय ग्राहक"
+          label={t("dash.activeCustomers")}
           value={stats.active_customers}
           accent="bg-indigo-50 text-indigo-700"
           testId="stat-active-customers"
         />
         <StatCard
           icon={Truck}
-          label="Pending Deliveries"
-          hindi="बाकी डिलीवरी"
+          label={t("home.pendingDeliveries")}
           value={stats.pending_deliveries}
           accent="bg-amber-50 text-amber-700"
           testId="stat-pending-deliveries"
         />
         <StatCard
           icon={IndianRupee}
-          label="Monthly Revenue"
-          hindi="इस महीने की आमदनी"
+          label={t("home.monthlyRevenue")}
           value={inr(stats.monthly_revenue)}
           accent="bg-emerald-50 text-emerald-700"
           testId="stat-monthly-revenue"
@@ -133,7 +130,6 @@ export default function Dashboard() {
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Deliveries — last 7 days
               </div>
-              <div className="text-[11px] text-slate-400">पिछले 7 दिन की डिलीवरी</div>
             </div>
             <div className="text-sm text-slate-500">
               {stats.status_counts.delivered} delivered total
@@ -159,13 +155,12 @@ export default function Dashboard() {
         <Card className="p-5 bg-white border-slate-200 rounded-xl shadow-sm space-y-4">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Khata Summary (खाता)
+              Ledger Summary
             </div>
           </div>
           <div className="flex items-center justify-between">
             <div>
               <div className="text-sm text-slate-600">Outstanding Dues</div>
-              <div className="text-xs text-slate-400">बकाया राशि</div>
             </div>
             <div className="text-2xl font-heading font-bold text-rose-600 tabular-nums" data-testid="outstanding-dues">
               {inr(stats.outstanding_dues)}
@@ -177,7 +172,6 @@ export default function Dashboard() {
               <Package className="h-4 w-4 text-slate-500" />
               <div>
                 <div className="text-sm">Full Jars</div>
-                <div className="text-xs text-slate-400">भरे जार</div>
               </div>
             </div>
             <div className="text-lg font-semibold tabular-nums" data-testid="dashboard-full-jars">{stats.full_jars}</div>
@@ -187,7 +181,6 @@ export default function Dashboard() {
               <Droplet className="h-4 w-4 text-slate-500" />
               <div>
                 <div className="text-sm">Empty Jars</div>
-                <div className="text-xs text-slate-400">खाली जार</div>
               </div>
             </div>
             <div className="text-lg font-semibold tabular-nums">{stats.empty_jars}</div>
@@ -200,7 +193,7 @@ export default function Dashboard() {
               <AlertTriangle className="h-4 w-4 mt-0.5" />
               <div>
                 <div className="font-semibold">Low stock alert</div>
-                <div className="text-xs">Refill full jars soon — कम स्टॉक।</div>
+                <div className="text-xs">Refill full jars soon.</div>
               </div>
             </div>
           )}
@@ -217,7 +210,6 @@ export default function Dashboard() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div>
             <div className="font-heading font-semibold text-slate-900">Pending by Area</div>
-            <div className="text-xs text-slate-500">इलाका-वार बाकी डिलीवरी</div>
           </div>
           <Link to="/deliveries" className="text-sm text-sky-700 hover:underline" data-testid="goto-deliveries">
             Plan route →
@@ -258,7 +250,6 @@ export default function Dashboard() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div>
             <div className="font-heading font-semibold text-slate-900">Recent Orders</div>
-            <div className="text-xs text-slate-500">हाल ही के ऑर्डर</div>
           </div>
           <Link to="/orders" className="text-sm text-sky-700 hover:underline" data-testid="see-all-orders">
             See all →

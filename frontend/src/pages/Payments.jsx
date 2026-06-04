@@ -70,7 +70,7 @@ export default function Payments() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-            Payments <span className="text-slate-400 font-normal">(खाता)</span>
+            Payments
           </h1>
           <p className="text-slate-600 mt-1">Record cash & online payments, track dues & monthly revenue.</p>
         </div>
@@ -134,7 +134,6 @@ export default function Payments() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-5 bg-white border-slate-200 rounded-xl" data-testid="stat-monthly-collection">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">This Month</div>
-          <div className="text-[11px] text-slate-400">इस महीने</div>
           <div className="mt-4 flex items-center gap-2">
             <IndianRupee className="h-5 w-5 text-emerald-600" />
             <span className="text-2xl font-heading font-bold text-slate-900">{inr(totals.monthTotal)}</span>
@@ -142,7 +141,6 @@ export default function Payments() {
         </Card>
         <Card className="p-5 bg-white border-slate-200 rounded-xl" data-testid="stat-outstanding">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Outstanding</div>
-          <div className="text-[11px] text-slate-400">बकाया</div>
           <div className="mt-4 text-2xl font-heading font-bold text-rose-600">{inr(totals.outstanding)}</div>
         </Card>
         <Card className="p-5 bg-white border-slate-200 rounded-xl">

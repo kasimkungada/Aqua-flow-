@@ -62,7 +62,7 @@ export default function DeliveryBoys() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-            Delivery Staff <span className="text-slate-400 font-normal">(डिलीवरी वाले)</span>
+            Delivery Staff
           </h1>
           <p className="text-slate-600 mt-1">Manage your delivery team — add, assign areas, toggle active status.</p>
         </div>

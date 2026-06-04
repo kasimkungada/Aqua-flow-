@@ -232,6 +232,7 @@ class BusinessProfileUpsert(BaseModel):
     default_price_per_jar: float = 40.0
     logo_data_url: Optional[str] = None  # data:image/...;base64,...
     upi_id: Optional[str] = None
+    language: Optional[str] = None  # ISO-ish code: en, hi, gu, bn, ur, ar, es, fr
 
 
 class BusinessProfile(BaseModel):
@@ -243,4 +244,5 @@ class BusinessProfile(BaseModel):
     default_price_per_jar: float = 40.0
     logo_data_url: Optional[str] = None
     upi_id: Optional[str] = None
+    language: str = "en"
     updated_at: str = Field(default_factory=now_iso)

@@ -21,20 +21,23 @@ Full-stack water delivery management app for the Indian market with Admin Dashbo
 - Owner CRUD: customers (with area), orders (manual + recurring), delivery boys, payments (cash/online + UPI deep-link), inventory (full/empty jars + low stock), 31-day khata ledger per customer with rolling balance, monthly reports (Excel + PDF), bulk WhatsApp (bills/reminders/delivery confirms via wa.me deep links), Google Maps route deep-links by area.
 - SaaS: business signup with default plan=free, plan limits (Free=50, Basic=200, Pro=unlimited), hard block on customer creation when limit reached, super admin can change plan/active/delete.
 
-## What's been implemented (May 2026)
+## What's been implemented (May 2026 + Jun 2026)
 **Backend**
-- Multi-tenant scoping via `business_id` on all collections (customers, orders, payments, delivery_boys, khata_entries, inventory, business_profile).
-- `auth.py`: signup, login, my-business (returns plan + usage), require_business, require_super_admin, idempotent seed (owner + super admin), legacy admin migration.
-- `super_admin.py`: GET /super/stats, GET /super/businesses, PATCH /super/businesses/{id}/plan, PATCH /super/businesses/{id}/active, DELETE /super/businesses/{id}.
-- `routes.py`: plan enforcement on POST /customers (403 at limit).
-- `reports.py`, `exports.py`, `whatsapp_routes.py` all scoped by business.
+- Multi-tenant scoping via `business_id` on all collections.
+- `auth.py`: signup, login, my-business, require_business, require_super_admin, seed, migration.
+- `super_admin.py`: super-admin endpoints.
+- `routes.py`: plan enforcement on POST /customers.
+- `models.py`: BusinessProfile gained `language` (en/hi/gu/bn/ur/ar/es/fr). Stored per-tenant.
 
 **Frontend**
-- New `SimpleHome.jsx` — 4 big colorful buttons (Aaj Ki Delivery, Naya Order, Khata Dekho, Report Dekho) + Hindi subtitles + snapshot strip + quick actions + plan badge + plan-limit warning.
-- New `Signup.jsx` — Business Registration with Hinglish labels (Apna business register karo).
-- New `SuperPanel.jsx` — platform console with stats tiles, searchable business table, plan dropdown, suspend/delete with confirm.
-- Updated `App.js`, `BusinessGate.jsx`, `Layout.jsx` (plan badge + Simple Mode link), `Login.jsx` (Signup link + demo creds for both roles).
-- Existing pages (Dashboard, Customers, CustomerDetail/Khata, Orders, Deliveries, DeliveryBoys, Payments, Inventory, Reports, BusinessSettings, BulkWhatsApp) all continue to work in Advanced mode.
+- `SimpleHome.jsx` — 4 big colorful buttons, fully translated.
+- `Signup.jsx`, `SuperPanel.jsx`, `Onboarding.jsx` (now 2-step: language picker → business form).
+- `BusinessSettings.jsx` — App Language card with 8-language tile picker; click persists immediately to backend AND switches UI.
+- **i18n system** (`/app/frontend/src/i18n/`):
+  - `translations.js` — dictionary covering nav/home/login/signup/onboarding/dashboard/settings/common (80+ keys × 8 languages).
+  - `LanguageContext.jsx` — provider + `useT()` + `useLang()` hooks. Sets `<html lang>` + `dir="rtl"` for Arabic/Urdu globally.
+  - `LanguageBridge.jsx` — syncs `business.language` from backend → context on login.
+- All dual-language Hindi patterns removed across Dashboard, Customers, Orders, Deliveries, DeliveryBoys, Payments, Inventory, Reports, CustomerDetail, StatusBadge, Login, Layout, SimpleHome.
 
 ## Test status
 - 31/31 backend pytest cases pass (`/app/backend/tests/test_aquaflow.py`, `/app/backend/tests/test_multitenant_super.py`).

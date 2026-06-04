@@ -149,8 +149,8 @@ async def seed_admin(db: AsyncIOMotorDatabase):
             await db.inventory.delete_one({"_id": "singleton"})
 
     # Super admin (separate user)
-    super_email = "super@aquaflow.in"
-    super_password = "super123"
+    super_email = os.environ.get("SUPER_ADMIN_EMAIL", "super@aquaflow.in").lower()
+    super_password = os.environ.get("SUPER_ADMIN_PASSWORD", "super123")
     super_user = await db.users.find_one({"email": super_email})
     if super_user is None:
         await db.users.insert_one({

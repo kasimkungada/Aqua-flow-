@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Navigate, Link } from "react-router-dom";
 import { Droplets, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useT } from "../i18n/LanguageContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -12,6 +13,7 @@ const LOGIN_BG =
 
 export default function Login() {
   const { user, ready, login } = useAuth();
+  const t = useT();
   const nav = useNavigate();
   const [email, setEmail] = useState("admin@aquaflow.in");
   const [password, setPassword] = useState("admin123");
@@ -45,21 +47,20 @@ export default function Login() {
               <Droplets className="h-6 w-6" />
             </div>
             <div>
-              <div className="font-heading font-bold text-xl text-slate-900">AquaFlow</div>
-              <div className="text-xs uppercase tracking-wider text-slate-500">Admin Panel</div>
+              <div className="font-heading font-bold text-xl text-slate-900">{t("common.appName")}</div>
+              <div className="text-xs uppercase tracking-wider text-slate-500">{t("login.adminPanel")}</div>
             </div>
           </div>
           <h1 className="text-3xl sm:text-4xl font-heading font-bold text-slate-900 tracking-tight">
-            Welcome back
+            {t("login.welcomeBack")}
           </h1>
           <p className="text-slate-600 mt-2">
-            Sign in to manage deliveries, customers & payments.
-            <span className="block text-sm text-slate-500 mt-1">डिलीवरी प्रबंधन के लिए लॉग इन करें</span>
+            {t("login.subtitle")}
           </p>
 
           <form onSubmit={submit} className="mt-8 space-y-5" data-testid="login-form">
             <div className="space-y-2">
-              <Label htmlFor="email">Email / ईमेल</Label>
+              <Label htmlFor="email">{t("login.email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -72,7 +73,7 @@ export default function Login() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password / पासवर्ड</Label>
+              <Label htmlFor="password">{t("login.password")}</Label>
               <div className="relative">
                 <Input
                   id="password"
@@ -110,20 +111,19 @@ export default function Login() {
               className="w-full h-11 bg-sky-600 hover:bg-sky-700 text-white font-semibold"
               data-testid="login-submit-button"
             >
-              {loading ? "Signing in…" : "Sign In"}
+              {loading ? t("login.signingIn") : t("login.signIn")}
             </Button>
           </form>
 
           <div className="mt-6 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-            <div className="font-semibold text-slate-700">Demo credentials</div>
+            <div className="font-semibold text-slate-700">{t("login.demoTitle")}</div>
             <div>Owner: <code>admin@aquaflow.in</code> / <code>admin123</code></div>
             <div>Super Admin: <code>super@aquaflow.in</code> / <code>super123</code></div>
           </div>
 
           <div className="mt-6 text-sm text-slate-600 text-center">
-            Naye ho?{" "}
             <Link to="/signup" className="text-sky-700 font-semibold hover:underline" data-testid="goto-signup-link">
-              Apna business register karo
+              {t("login.newAccount")}
             </Link>
           </div>
         </div>
@@ -140,13 +140,13 @@ export default function Login() {
         <div className="absolute inset-0 flex flex-col justify-end p-12 text-white">
           <div className="max-w-md">
             <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur rounded-full px-3 py-1 text-xs font-medium mb-6 border border-white/20">
-              <Droplets className="h-3.5 w-3.5" /> Shuddh Jal, Har Ghar (शुद्ध जल, हर घर)
+              <Droplets className="h-3.5 w-3.5" /> {t("common.appName")}
             </div>
             <h2 className="text-4xl font-heading font-bold leading-tight">
-              Run your water delivery business like a pro.
+              {t("login.welcomeBack")}.
             </h2>
             <p className="mt-4 text-white/90 leading-relaxed">
-              Orders, customers, khata, inventory — all in one simple dashboard built for Indian water suppliers.
+              {t("login.subtitle")}
             </p>
           </div>
         </div>

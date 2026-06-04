@@ -13,13 +13,12 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 import { toast } from "sonner";
 
-function Metric({ icon: Icon, label, hindi, value, accent, testId }) {
+function Metric({ icon: Icon, label, value, accent, testId }) {
   return (
     <Card className="p-5 bg-white border-slate-200 rounded-xl shadow-sm" data-testid={testId}>
       <div className="flex items-start justify-between">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{hindi}</div>
         </div>
         <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${accent}`}>
           <Icon className="h-5 w-5" />
@@ -30,11 +29,10 @@ function Metric({ icon: Icon, label, hindi, value, accent, testId }) {
   );
 }
 
-function SectionTitle({ en, hi }) {
+function SectionTitle({ en }) {
   return (
     <div className="mb-3">
       <div className="font-heading font-semibold text-slate-900">{en}</div>
-      <div className="text-xs text-slate-500">{hi}</div>
     </div>
   );
 }
@@ -119,7 +117,7 @@ export default function Reports() {
             <BarChart3 className="h-3.5 w-3.5" /> Reports
           </div>
           <h1 className="mt-3 text-3xl sm:text-4xl font-heading font-bold text-slate-900 tracking-tight">
-            Reports <span className="text-slate-400 font-normal">(रिपोर्ट)</span>
+            Reports
           </h1>
           <p className="text-slate-600 mt-1">
             Daily, weekly & monthly performance at a glance.
@@ -130,13 +128,13 @@ export default function Reports() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="bg-white border border-slate-200" data-testid="reports-tabs">
           <TabsTrigger value="daily" data-testid="tab-daily" className="gap-2">
-            <Calendar className="h-4 w-4" /> Daily <span className="text-slate-400 text-[11px]">(आज)</span>
+            <Calendar className="h-4 w-4" /> Daily
           </TabsTrigger>
           <TabsTrigger value="weekly" data-testid="tab-weekly" className="gap-2">
-            <CalendarRange className="h-4 w-4" /> Weekly <span className="text-slate-400 text-[11px]">(साप्ताहिक)</span>
+            <CalendarRange className="h-4 w-4" /> Weekly
           </TabsTrigger>
           <TabsTrigger value="monthly" data-testid="tab-monthly" className="gap-2">
-            <CalendarDays className="h-4 w-4" /> Monthly <span className="text-slate-400 text-[11px]">(मासिक)</span>
+            <CalendarDays className="h-4 w-4" /> Monthly
           </TabsTrigger>
         </TabsList>
 
@@ -315,7 +313,6 @@ export default function Reports() {
               <Award className="h-4 w-4 text-amber-500" />
               <div>
                 <div className="font-heading font-semibold text-slate-900">Best Performing Staff</div>
-                <div className="text-xs text-slate-500">सर्वश्रेष्ठ डिलीवरी वाले</div>
               </div>
             </div>
             {monthly.best_staff.length === 0 ? <EmptyState /> : (

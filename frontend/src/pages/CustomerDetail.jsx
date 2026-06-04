@@ -32,12 +32,8 @@ const MONTHS = [
   { v: 12, en: "December", hi: "दिसंबर", gu: "ડિસેમ્બર" },
 ];
 
-function L({ en, hi, gu }) {
-  return (
-    <span>
-      {en} <span className="text-slate-400">/ {hi} / {gu}</span>
-    </span>
-  );
+function L({ en }) {
+  return <span>{en}</span>;
 }
 
 function buildWhatsAppText(c, data, monthLabel, businessName) {
@@ -264,9 +260,9 @@ function KhataTab({ customer }) {
               <img src={business.logo_data_url} alt="logo" className="h-12 w-12 rounded-lg object-cover border border-slate-200" />
             )}
             <div>
-              <div className="font-heading text-2xl font-bold text-slate-900">{businessName} Khata</div>
+              <div className="font-heading text-2xl font-bold text-slate-900">{businessName} Ledger</div>
               <div className="text-xs text-slate-500">
-                बही खाता / બહીખાતું — {monthLabel}
+                {monthLabel}
               </div>
             </div>
           </div>
@@ -282,11 +278,11 @@ function KhataTab({ customer }) {
           <table className="w-full text-sm" data-testid="khata-table">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                <th className="text-left px-4 py-3 font-semibold w-16">Date<br/><span className="text-[10px] text-slate-400 font-normal">तारीख / તારીખ</span></th>
-                <th className="text-left px-4 py-3 font-semibold">Jars Delivered<br/><span className="text-[10px] text-slate-400 font-normal">भेजे / મોકલ્યા</span></th>
-                <th className="text-left px-4 py-3 font-semibold">Jars Returned<br/><span className="text-[10px] text-slate-400 font-normal">वापस / પાછા</span></th>
-                <th className="text-left px-4 py-3 font-semibold">Balance Jars<br/><span className="text-[10px] text-slate-400 font-normal">बैलेंस / બેલેન્સ</span></th>
-                <th className="text-left px-4 py-3 font-semibold">Notes<br/><span className="text-[10px] text-slate-400 font-normal">टिप्पणी / નોંધ</span></th>
+                <th className="text-left px-4 py-3 font-semibold w-16">Date</th>
+                <th className="text-left px-4 py-3 font-semibold">Jars Delivered</th>
+                <th className="text-left px-4 py-3 font-semibold">Jars Returned</th>
+                <th className="text-left px-4 py-3 font-semibold">Balance Jars</th>
+                <th className="text-left px-4 py-3 font-semibold">Notes</th>
                 <th className="px-3 py-3 w-20 no-print"></th>
               </tr>
             </thead>
@@ -344,14 +340,12 @@ function KhataTab({ customer }) {
           data-testid="khata-summary">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Jars Delivered</div>
-            <div className="text-[11px] text-slate-400">कुल बोतल / કુલ બોટલ</div>
             <div className="mt-2 text-2xl font-heading font-bold text-slate-900 tabular-nums"
               data-testid="khata-total-jars">{data.total_jars_delivered}</div>
             <div className="text-xs text-slate-500 mt-1">Returned: {data.total_jars_returned}</div>
           </div>
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Month Amount</div>
-            <div className="text-[11px] text-slate-400">कुल रू. / કુલ રૂ.</div>
             <div className="mt-2 text-2xl font-heading font-bold text-slate-900 tabular-nums"
               data-testid="khata-month-amount">{inr(data.month_amount)}</div>
             <div className="text-xs text-slate-500 mt-1">
@@ -360,14 +354,12 @@ function KhataTab({ customer }) {
           </div>
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Previous Due</div>
-            <div className="text-[11px] text-slate-400">पिछला बाकी / આગળા બાકી</div>
             <div className="mt-2 text-2xl font-heading font-bold text-slate-900 tabular-nums"
               data-testid="khata-previous-due">{inr(data.previous_due)}</div>
             <div className="text-xs text-slate-500 mt-1">Paid this month: {inr(data.month_payments)}</div>
           </div>
           <div className="bg-sky-50 -mx-2 -my-2 rounded-xl p-3 border border-sky-100">
             <div className="text-xs font-semibold uppercase tracking-wider text-sky-700">Grand Total Due</div>
-            <div className="text-[11px] text-sky-600">कुल बाकी टोटल / કુલ બાકી ટોટલ</div>
             <div className={`mt-2 text-3xl font-heading font-bold tabular-nums ${
               data.grand_total_due > 0 ? "text-rose-600" : "text-emerald-700"
             }`} data-testid="khata-grand-total">

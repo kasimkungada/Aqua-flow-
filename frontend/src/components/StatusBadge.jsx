@@ -11,13 +11,13 @@ const styles = {
 };
 
 const labels = {
-  pending: "Pending (बाकी)",
-  dispatched: "Dispatched (रवाना)",
-  delivered: "Delivered (पहुंचा)",
-  cancelled: "Cancelled (रद्द)",
-  paid: "Paid (चुकाया)",
-  unpaid: "Unpaid (बकाया)",
-  partial: "Partial (आंशिक)",
+  pending: "Pending",
+  dispatched: "Dispatched",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  paid: "Paid",
+  unpaid: "Unpaid",
+  partial: "Partial",
 };
 
 export default function StatusBadge({ status, testId }) {

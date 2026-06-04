@@ -642,7 +642,13 @@ async def upsert_business(
     if payload.logo_data_url and len(payload.logo_data_url) > LOGO_MAX_BYTES:
         raise HTTPException(400, "Logo too large (max ~1MB)")
     db = db_of(request)
-    profile = BusinessProfile(**payload.model_dump())
+    # Drop None values so optional fields fall back to BusinessProfile defaults
+    # (e.g. omitting `language` should keep the stored one, not crash on str=None).
+    incoming = {k: v for k, v in payload.model_dump().items() if v is not None}
+    existing = await db.business_profile.find_one({"business_id": _}, {"_id": 0}) or {}
+    merged = {**existing, **incoming}
+    merged.pop("business_id", None)
+    profile = BusinessProfile(**merged)
     doc = {**profile.model_dump(), "business_id": _}
     await db.business_profile.update_one(
         {"business_id": _}, {"$set": doc}, upsert=True

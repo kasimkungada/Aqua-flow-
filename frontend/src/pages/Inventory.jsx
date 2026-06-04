@@ -48,7 +48,7 @@ export default function Inventory() {
     <div className="space-y-6" data-testid="inventory-page">
       <div>
         <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-          Inventory <span className="text-slate-400 font-normal">(स्टॉक)</span>
+          Inventory
         </h1>
         <p className="text-slate-600 mt-1">Track full jars, returned empties, and avoid stockouts.</p>
       </div>
@@ -58,7 +58,7 @@ export default function Inventory() {
           data-testid="inventory-low-alert">
           <AlertTriangle className="h-5 w-5 mt-0.5" />
           <div>
-            <div className="font-semibold">Low Stock Alert / कम स्टॉक</div>
+            <div className="font-semibold">Low Stock Alert</div>
             <div className="text-sm">
               Full jars ({inv.full_jars}) are at or below the threshold ({inv.low_stock_threshold}). Refill soon.
             </div>
@@ -71,7 +71,6 @@ export default function Inventory() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Full Jars</div>
-              <div className="text-[11px] text-slate-400">भरे जार</div>
             </div>
             <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
               <Droplets className="h-5 w-5" />
@@ -93,7 +92,6 @@ export default function Inventory() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Empty Jars</div>
-              <div className="text-[11px] text-slate-400">खाली जार (वापस आए)</div>
             </div>
             <div className="h-10 w-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
               <Package className="h-5 w-5" />

@@ -72,7 +72,7 @@ export default function Deliveries() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900 tracking-tight">
-            Deliveries <span className="text-slate-400 font-normal">(वितरण)</span>
+            Deliveries
           </h1>
           <p className="text-slate-600 mt-1">Live pipeline — aaj kya bhejna hai, kaun le jayega.</p>
         </div>
