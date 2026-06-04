@@ -40,9 +40,19 @@ Full-stack water delivery management app for the Indian market with Admin Dashbo
 - All dual-language Hindi patterns removed across Dashboard, Customers, Orders, Deliveries, DeliveryBoys, Payments, Inventory, Reports, CustomerDetail, StatusBadge, Login, Layout, SimpleHome.
 
 ## Test status
-- 31/31 backend pytest cases pass (`/app/backend/tests/test_aquaflow.py`, `/app/backend/tests/test_multitenant_super.py`).
-- All critical frontend flows verified end-to-end (owner login → SimpleHome, super → /super, signup, plan change, RBAC, tenant isolation).
+- 59/59 backend pytest cases pass (test_aquaflow.py + test_multitenant_super.py + test_language.py + test_cookie_auth.py with 17 new cookie-auth cases).
+- All critical frontend flows verified end-to-end via Playwright (cookie login, dashboard, logout cookie clear, signup w/o localStorage token, i18n live-switch, multi-tenant isolation, plan enforcement, RBAC).
 - Test credentials in `/app/memory/test_credentials.md`.
+
+## Security & quality posture (June 2026 audit)
+- **Auth tokens** are stored ONLY in httpOnly cookies (`access_token`; HttpOnly, Secure, SameSite=Lax, Max-Age=86400, Path=/). No JS code reads/writes auth tokens.
+- **CORS** toggles `allow_credentials` based on `CORS_ORIGINS` (false on wildcard, true on specific origins).
+- All Context providers (Auth, Business, Language) wrap their value in `useMemo` to avoid spurious re-renders.
+- Every `useEffect`/`useCallback` in Customers, CustomerDetail, Dashboard, Orders, Reports has correct deps; no `eslint-disable next-line` remains.
+- Empty catches replaced with `console.warn(...)` in AuthContext, BusinessContext, LanguageContext, Customers.
+- Shared `downloadFile(path, filename)` helper in `lib/api.js` (cookie credentials) replaces inline `fetch(headers: Authorization)` patterns in Reports + CustomerDetail.
+- `craco.config.js` no longer console.warns on optional dev plugins.
+- Secrets are env-driven (JWT_SECRET, ADMIN_*, SUPER_ADMIN_*).
 
 ## Prioritized backlog
 **P1**
