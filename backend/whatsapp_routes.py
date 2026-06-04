@@ -1,5 +1,7 @@
-"""Bulk WhatsApp queues — used by the dashboard 'Send all bills/reminders/confirms' actions."""
-import calendar
+"""Bulk WhatsApp queues — used by the dashboard 'Send all bills/reminders/confirms' actions.
+
+All queries are scoped by the caller's `business_id` via the `require_business` dependency.
+"""
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -7,7 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from auth import get_current_user, require_business
+from auth import require_business
 
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
 
@@ -43,6 +45,10 @@ def wa_link(phone: str, text: str) -> str:
     return f"https://wa.me/{phone}?text={urllib.parse.quote(text)}"
 
 
+async def _get_biz_profile(db: AsyncIOMotorDatabase, business_id: str) -> dict:
+    return await db.business_profile.find_one({"business_id": business_id}, {"_id": 0}) or {}
+
+
 def _bill_message(biz_name: str, customer_name: str, month_label: str,
                   total_jars: int, month_amount: float, prev_due: float,
                   grand_total: float, upi: Optional[str]) -> str:
@@ -72,35 +78,38 @@ async def queue_bills(
     request: Request,
     year: int = Query(...),
     month: int = Query(...),
-    _=Depends(require_business),
+    bid: str = Depends(require_business),
 ):
     if month < 1 or month > 12:
         raise HTTPException(400, "Invalid month")
     db = db_of(request)
-    biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
+    biz = await _get_biz_profile(db, bid)
     biz_name = biz.get("business_name", "AquaFlow")
     upi = biz.get("upi_id") or ""
     month_label = datetime(year, month, 1).strftime("%B %Y")
 
-    customers = await db.customers.find({}, {"_id": 0}).sort("name", 1).to_list(2000)
+    customers = await db.customers.find(
+        {"business_id": bid}, {"_id": 0}
+    ).sort("name", 1).to_list(2000)
     queue = []
     for c in customers:
         cid = c["id"]
-        # Jars delivered in this month
+        # Jars delivered in this month (scoped to tenant)
         pipe = [
-            {"$match": {"customer_id": cid, "year": year, "month": month}},
+            {"$match": {"customer_id": cid, "business_id": bid, "year": year, "month": month}},
             {"$group": {"_id": None, "total": {"$sum": "$jars_delivered"}}},
         ]
         docs = await db.khata_entries.aggregate(pipe).to_list(1)
         total_jars = docs[0]["total"] if docs else 0
-        # Previous due
+        # Previous due (jars) — scoped
         prev_p = [
             {"$match": {
                 "customer_id": cid,
+                "business_id": bid,
                 "$or": [
                     {"year": {"$lt": year}},
                     {"$and": [{"year": year}, {"month": {"$lt": month}}]},
-                ]
+                ],
             }},
             {"$group": {"_id": None, "total": {"$sum": "$jars_delivered"}}},
         ]
@@ -109,19 +118,20 @@ async def queue_bills(
         price = c.get("price_per_jar", 40)
         month_amount = round(total_jars * price, 2)
         prev_amount = round(prev_jars * price, 2)
-        # Payments
+        # Payments — scoped
         if month == 12:
             month_end = datetime(year + 1, 1, 1, tzinfo=timezone.utc).isoformat()
         else:
             month_end = datetime(year, month + 1, 1, tzinfo=timezone.utc).isoformat()
         month_start = datetime(year, month, 1, tzinfo=timezone.utc).isoformat()
         prev_pay_docs = await db.payments.aggregate([
-            {"$match": {"customer_id": cid, "created_at": {"$lt": month_start}}},
+            {"$match": {"customer_id": cid, "business_id": bid, "created_at": {"$lt": month_start}}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]).to_list(1)
         prev_pay = prev_pay_docs[0]["total"] if prev_pay_docs else 0
         m_pay_docs = await db.payments.aggregate([
-            {"$match": {"customer_id": cid, "created_at": {"$gte": month_start, "$lt": month_end}}},
+            {"$match": {"customer_id": cid, "business_id": bid,
+                        "created_at": {"$gte": month_start, "$lt": month_end}}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]).to_list(1)
         m_pay = m_pay_docs[0]["total"] if m_pay_docs else 0
@@ -150,13 +160,13 @@ async def queue_bills(
 
 
 @router.get("/queue/reminders")
-async def queue_reminders(request: Request, _=Depends(require_business)):
+async def queue_reminders(request: Request, bid: str = Depends(require_business)):
     db = db_of(request)
-    biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
+    biz = await _get_biz_profile(db, bid)
     biz_name = biz.get("business_name", "AquaFlow")
     upi = biz.get("upi_id") or ""
     customers = await db.customers.find(
-        {"balance_due": {"$gt": 0}}, {"_id": 0}
+        {"business_id": bid, "balance_due": {"$gt": 0}}, {"_id": 0}
     ).sort("balance_due", -1).to_list(2000)
     queue = []
     for c in customers:
@@ -190,10 +200,10 @@ async def queue_reminders(request: Request, _=Depends(require_business)):
 async def queue_delivery_confirms(
     request: Request,
     date: Optional[str] = Query(None, description="YYYY-MM-DD (defaults to today UTC)"),
-    _=Depends(require_business),
+    bid: str = Depends(require_business),
 ):
     db = db_of(request)
-    biz = await db.business_profile.find_one({"_id": "singleton"}) or {}
+    biz = await _get_biz_profile(db, bid)
     biz_name = biz.get("business_name", "AquaFlow")
 
     if date:
@@ -207,6 +217,7 @@ async def queue_delivery_confirms(
     end = (day + timedelta(days=1)).isoformat()
 
     orders = await db.orders.find({
+        "business_id": bid,
         "status": "delivered",
         "delivered_at": {"$gte": start, "$lt": end},
     }, {"_id": 0}).sort("delivered_at", -1).to_list(1000)
@@ -239,18 +250,21 @@ async def queue_delivery_confirms(
 
 
 @router.get("/banners")
-async def dashboard_banners(request: Request, _=Depends(require_business)):
-    """Counts for dashboard auto-WhatsApp banners."""
+async def dashboard_banners(request: Request, bid: str = Depends(require_business)):
+    """Counts for dashboard auto-WhatsApp banners — scoped per tenant."""
     db = db_of(request)
     now = datetime.now(timezone.utc)
 
-    customers_total = await db.customers.count_documents({})
-    customers_with_due = await db.customers.count_documents({"balance_due": {"$gt": 0}})
+    customers_total = await db.customers.count_documents({"business_id": bid})
+    customers_with_due = await db.customers.count_documents({
+        "business_id": bid, "balance_due": {"$gt": 0}
+    })
 
-    # Today delivered
+    # Today delivered (tenant-scoped)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
     today_end = (now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).isoformat()
     delivered_today = await db.orders.count_documents({
+        "business_id": bid,
         "status": "delivered",
         "delivered_at": {"$gte": today_start, "$lt": today_end},
     })
