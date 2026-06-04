@@ -3,25 +3,20 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
 
+// Auth is now driven by an httpOnly cookie that the backend sets on login/signup
+// and clears on logout. `withCredentials: true` makes axios include cookies on
+// every request (same-origin AND cross-origin). No tokens live in JS code.
 export const api = axios.create({
   baseURL: API,
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("aquaflow_token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+  withCredentials: true,
 });
 
 api.interceptors.response.use(
   (r) => r,
   (err) => {
     if (err?.response?.status === 401) {
-      const onLogin = window.location.pathname === "/login";
-      localStorage.removeItem("aquaflow_token");
-      if (!onLogin) window.location.href = "/login";
+      const onAuthPage = ["/login", "/signup"].includes(window.location.pathname);
+      if (!onAuthPage) window.location.href = "/login";
     }
     return Promise.reject(err);
   }
@@ -38,4 +33,20 @@ export function formatApiError(err) {
 export function inr(n) {
   const v = Number(n || 0);
   return `₹${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+// Authenticated file download helper — uses cookie credentials so callers do
+// not have to read auth tokens from JS.
+export async function downloadFile(path, filename) {
+  const url = path.startsWith("http") ? path : `${API}${path}`;
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) throw new Error(await res.text());
+  const blob = await res.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(link.href);
 }

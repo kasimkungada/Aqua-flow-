@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Droplet, ArrowUpRight, Users, Truck, ClipboardList, Wallet,
@@ -40,13 +40,28 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([
       api.get("/dashboard/stats"),
       api.get("/whatsapp/banners"),
     ])
-      .then(([s, b]) => { setStats(s.data); setBanners(b.data); })
-      .finally(() => setLoading(false));
+      .then(([s, b]) => {
+        if (cancelled) return;
+        setStats(s.data);
+        setBanners(b.data);
+      })
+      .catch((err) => {
+        if (!cancelled) console.warn("[dashboard] load failed:", err?.message || err);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
+
+  // Memo expensive max() to avoid recomputing on every render
+  const maxTrend = useMemo(
+    () => (stats ? Math.max(1, ...stats.trend.map((t) => t.delivered)) : 1),
+    [stats]
+  );
 
   if (loading || !stats) {
     return (
@@ -55,8 +70,6 @@ export default function Dashboard() {
       </div>
     );
   }
-
-  const maxTrend = Math.max(1, ...stats.trend.map((t) => t.delivered));
 
   return (
     <div className="space-y-8" data-testid="dashboard-page">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, CheckCircle2, Truck, Trash2 } from "lucide-react";
 import { api, inr, formatApiError } from "../lib/api";
 import { Button } from "../components/ui/button";
@@ -31,7 +31,7 @@ export default function Orders() {
   const [form, setForm] = useState({ customer_id: "", jar_quantity: 1, delivery_boy_id: "", notes: "" });
   const [saving, setSaving] = useState(false);
 
-  const loadAll = async (s = status) => {
+  const loadAll = useCallback(async (s = status) => {
     setLoading(true);
     try {
       const params = s === "all" ? {} : { status: s };
@@ -42,20 +42,30 @@ export default function Orders() {
         api.get("/area-staff"),
       ]);
       setOrders(o.data); setCustomers(c.data); setBoys(b.data); setAreaStaff(as.data || {});
+    } catch (err) {
+      console.warn("[orders] load failed:", err?.message || err);
+      toast.error(formatApiError(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [status]);
 
-  useEffect(() => { loadAll(status); /* eslint-disable-next-line */ }, [status]);
+  useEffect(() => { loadAll(status); }, [status, loadAll]);
+
+  // O(N) customer lookup table — memoised so the lookup is O(1) per call.
+  const customersById = useMemo(() => {
+    const map = new Map();
+    for (const c of customers) map.set(c.id, c);
+    return map;
+  }, [customers]);
 
   // helper: default boy id for the given customer based on area-staff mapping
-  const defaultBoyForCustomer = (customer_id) => {
-    const c = customers.find((x) => x.id === customer_id);
+  const defaultBoyForCustomer = useCallback((customer_id) => {
+    const c = customersById.get(customer_id);
     if (!c || !c.area) return "none";
     const match = areaStaff[c.area];
     return match?.boy_id || "none";
-  };
+  }, [customersById, areaStaff]);
 
   const openNew = () => {
     const firstCust = customers[0]?.id || "";

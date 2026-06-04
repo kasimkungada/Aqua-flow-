@@ -2,7 +2,7 @@ import os
 import bcrypt
 import jwt
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, HTTPException, Request, Depends
+from fastapi import APIRouter, HTTPException, Request, Response, Depends
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from models import (
@@ -12,10 +12,28 @@ from models import (
 
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = 60 * 24
+COOKIE_NAME = "access_token"
+# `secure=True` requires HTTPS; the Emergent preview / production are HTTPS.
+# `samesite=lax` keeps cookies on same-site top-level requests but blocks 3rd-party.
+COOKIE_KWARGS = {
+    "httponly": True,
+    "secure": True,
+    "samesite": "lax",
+    "max_age": ACCESS_TOKEN_MINUTES * 60,
+    "path": "/",
+}
 
 
 def _secret() -> str:
     return os.environ["JWT_SECRET"]
+
+
+def _set_auth_cookie(response: Response, token: str) -> None:
+    response.set_cookie(COOKIE_NAME, token, **COOKIE_KWARGS)
+
+
+def _clear_auth_cookie(response: Response) -> None:
+    response.delete_cookie(COOKIE_NAME, path="/")
 
 
 def hash_password(password: str) -> str:
@@ -168,13 +186,14 @@ auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 @auth_router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest, request: Request):
+async def login(payload: LoginRequest, request: Request, response: Response):
     db = _get_db(request)
     email = payload.email.lower()
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(user["id"], user["email"])
+    _set_auth_cookie(response, token)
     return TokenResponse(
         access_token=token,
         user=UserPublic(
@@ -188,7 +207,7 @@ async def login(payload: LoginRequest, request: Request):
 
 
 @auth_router.post("/signup", response_model=TokenResponse)
-async def signup(payload: SignupRequest, request: Request):
+async def signup(payload: SignupRequest, request: Request, response: Response):
     db = _get_db(request)
     email = payload.email.lower()
     existing = await db.users.find_one({"email": email})
@@ -230,6 +249,7 @@ async def signup(payload: SignupRequest, request: Request):
         upsert=True,
     )
     token = create_access_token(user_id, email)
+    _set_auth_cookie(response, token)
     return TokenResponse(
         access_token=token,
         user=UserPublic(
@@ -250,7 +270,8 @@ async def me(current=Depends(get_current_user)):
 
 
 @auth_router.post("/logout")
-async def logout(current=Depends(get_current_user)):
+async def logout(response: Response, current=Depends(get_current_user)):
+    _clear_auth_cookie(response)
     return {"ok": True}
 
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { translate, LANGUAGES, RTL_LANGUAGES } from "./translations";
 
 const LanguageContext = createContext(null);
@@ -8,8 +8,8 @@ function readStoredLang() {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     if (v && LANGUAGES.some((l) => l.code === v)) return v;
-  } catch (e) {
-    console.warn("[i18n] localStorage read failed:", e);
+  } catch (err) {
+    console.warn("[i18n] localStorage read failed:", err);
   }
   return "en";
 }
@@ -27,19 +27,22 @@ export function LanguageProvider({ children }) {
   const setLanguage = useCallback((code) => {
     if (!LANGUAGES.some((l) => l.code === code)) return;
     setLangState(code);
-    try { localStorage.setItem(STORAGE_KEY, code); } catch (e) {
-      console.warn("[i18n] localStorage write failed:", e);
+    try {
+      localStorage.setItem(STORAGE_KEY, code);
+    } catch (err) {
+      console.warn("[i18n] localStorage write failed:", err);
     }
   }, []);
 
   const t = useCallback((key) => translate(key, lang), [lang]);
   const isRTL = RTL_LANGUAGES.includes(lang);
 
-  return (
-    <LanguageContext.Provider value={{ lang, setLanguage, t, isRTL, languages: LANGUAGES }}>
-      {children}
-    </LanguageContext.Provider>
+  const value = useMemo(
+    () => ({ lang, setLanguage, t, isRTL, languages: LANGUAGES }),
+    [lang, setLanguage, t, isRTL]
   );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function useLang() {

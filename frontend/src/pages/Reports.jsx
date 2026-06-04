@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3, Calendar, CalendarDays, CalendarRange, Download,
   TrendingUp, Truck, IndianRupee, Users, Package, Award, Droplets,
-  FileSpreadsheet, FileDown,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, LineChart, Line,
 } from "recharts";
-import { api, inr, API } from "../lib/api";
+import { api, inr, downloadFile } from "../lib/api";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
@@ -17,9 +17,7 @@ function Metric({ icon: Icon, label, value, accent, testId }) {
   return (
     <Card className="p-5 bg-white border-slate-200 rounded-xl shadow-sm" data-testid={testId}>
       <div className="flex items-start justify-between">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
-        </div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
         <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${accent}`}>
           <Icon className="h-5 w-5" />
         </div>
@@ -38,10 +36,15 @@ function SectionTitle({ en }) {
 }
 
 function EmptyState() {
-  return (
-    <div className="py-8 text-center text-slate-500 text-sm">No data yet.</div>
-  );
+  return <div className="py-8 text-center text-slate-500 text-sm">No data yet.</div>;
 }
+
+// Stable chart configs — memo'd so Recharts doesn't see new object refs.
+const BAR_MARGIN = { top: 10, right: 10, left: 0, bottom: 0 };
+const TICK_STYLE = { fontSize: 11, fill: "#64748b" };
+const GRID_STROKE = "#e2e8f0";
+const BAR_RADIUS = [6, 6, 0, 0];
+const tooltipFormatter = (v) => inr(v);
 
 export default function Reports() {
   const [tab, setTab] = useState("daily");
@@ -51,6 +54,7 @@ export default function Reports() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       setLoading(true);
       try {
@@ -59,42 +63,38 @@ export default function Reports() {
           api.get("/reports/weekly"),
           api.get("/reports/monthly"),
         ]);
-        setDaily(d.data); setWeekly(w.data); setMonthly(m.data);
+        if (cancelled) return;
+        setDaily(d.data);
+        setWeekly(w.data);
+        setMonthly(m.data);
+      } catch (err) {
+        console.warn("[reports] failed to load:", err?.message || err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => { cancelled = true; };
   }, []);
 
-  const exportPDF = () => window.print();
+  const exportPDF = useCallback(() => window.print(), []);
 
-  const downloadFile = async (path, filename) => {
-    try {
-      const token = localStorage.getItem("aquaflow_token");
-      const res = await fetch(`${API}${path}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error(await res.text());
-      const blob = await res.blob();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(link.href);
-    } catch (e) {
-      toast.error("Download failed");
-    }
-  };
-
-  const downloadExcel = () => {
+  const downloadExcel = useCallback(async () => {
     if (!monthly) return;
     const now = new Date();
     const y = now.getUTCFullYear();
     const m = now.getUTCMonth() + 1;
-    downloadFile(`/reports/export/excel?year=${y}&month=${m}`, `aquaflow_${y}_${String(m).padStart(2, "0")}.xlsx`);
-  };
+    try {
+      await downloadFile(`/reports/export/excel?year=${y}&month=${m}`,
+        `aquaflow_${y}_${String(m).padStart(2, "0")}.xlsx`);
+    } catch (err) {
+      console.warn("[reports] Excel download failed:", err?.message || err);
+      toast.error("Download failed");
+    }
+  }, [monthly]);
+
+  // Memoise chart data — Recharts re-renders if the array reference changes.
+  const weeklyChart = useMemo(() => weekly?.chart || [], [weekly]);
+  const monthlyChart = useMemo(() => monthly?.chart || [], [monthly]);
 
   if (loading || !daily) {
     return <div className="py-20 text-center text-slate-500" data-testid="reports-loading">Loading reports…</div>;
@@ -142,16 +142,16 @@ export default function Reports() {
         <TabsContent value="daily" className="space-y-6 mt-6" data-testid="daily-report">
           <div className="text-sm text-slate-500">Report for <span className="font-medium text-slate-700">{daily.date}</span></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Metric icon={Truck} label="Deliveries Today" hindi="आज की डिलीवरी"
+            <Metric icon={Truck} label="Deliveries Today"
               value={daily.delivered_today} accent="bg-emerald-50 text-emerald-700"
               testId="daily-deliveries" />
-            <Metric icon={IndianRupee} label="Revenue Collected" hindi="आज की वसूली"
+            <Metric icon={IndianRupee} label="Revenue Collected"
               value={inr(daily.revenue_today)} accent="bg-sky-50 text-sky-700"
               testId="daily-revenue" />
-            <Metric icon={Package} label="Pending Deliveries" hindi="बाकी डिलीवरी"
+            <Metric icon={Package} label="Pending Deliveries"
               value={daily.pending_today} accent="bg-amber-50 text-amber-700"
               testId="daily-pending" />
-            <Metric icon={Droplets} label="Jars Delivered / Returned" hindi="जार भेजे / वापस"
+            <Metric icon={Droplets} label="Jars Delivered / Returned"
               value={`${daily.jars_delivered} / ${daily.jars_returned}`}
               accent="bg-indigo-50 text-indigo-700"
               testId="daily-jars" />
@@ -159,7 +159,7 @@ export default function Reports() {
 
           <Card className="bg-white border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100">
-              <SectionTitle en="Delivery Staff Performance Today" hi="आज का डिलीवरी प्रदर्शन" />
+              <SectionTitle en="Delivery Staff Performance Today" />
             </div>
             {daily.staff_performance.length === 0 ? <EmptyState /> : (
               <div className="overflow-x-auto">
@@ -194,30 +194,30 @@ export default function Reports() {
             {weekly.range_start} → {weekly.range_end}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Metric icon={Truck} label="Total Orders" hindi="कुल ऑर्डर"
+            <Metric icon={Truck} label="Total Orders"
               value={weekly.total_orders} accent="bg-sky-50 text-sky-700"
               testId="weekly-orders" />
-            <Metric icon={IndianRupee} label="Week Revenue" hindi="हफ्ते की आमदनी"
+            <Metric icon={IndianRupee} label="Week Revenue"
               value={inr(weekly.week_revenue)} accent="bg-emerald-50 text-emerald-700"
               testId="weekly-revenue" />
-            <Metric icon={TrendingUp} label="Delivery Success %" hindi="डिलीवरी सफलता"
+            <Metric icon={TrendingUp} label="Delivery Success %"
               value={`${weekly.success_rate}%`} accent="bg-indigo-50 text-indigo-700"
               testId="weekly-success" />
-            <Metric icon={Package} label="Outstanding Dues" hindi="बकाया"
+            <Metric icon={Package} label="Outstanding Dues"
               value={inr(weekly.outstanding_dues)} accent="bg-rose-50 text-rose-700"
               testId="weekly-outstanding" />
           </div>
 
           <Card className="p-5 bg-white border-slate-200 rounded-xl">
-            <SectionTitle en="Day-wise Revenue" hi="रोज़ाना की आमदनी" />
+            <SectionTitle en="Day-wise Revenue" />
             <div className="h-64" data-testid="weekly-chart">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weekly.chart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <Tooltip formatter={(v) => inr(v)} />
-                  <Bar dataKey="revenue" fill="#0284c7" radius={[6, 6, 0, 0]} />
+                <BarChart data={weeklyChart} margin={BAR_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+                  <XAxis dataKey="date" tick={TICK_STYLE} />
+                  <YAxis tick={TICK_STYLE} />
+                  <Tooltip formatter={tooltipFormatter} />
+                  <Bar dataKey="revenue" fill="#0284c7" radius={BAR_RADIUS} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -225,7 +225,7 @@ export default function Reports() {
 
           <Card className="bg-white border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100">
-              <SectionTitle en="Top 5 Customers this week" hi="हफ्ते के शीर्ष ग्राहक" />
+              <SectionTitle en="Top 5 Customers this week" />
             </div>
             {weekly.top_customers.length === 0 ? <EmptyState /> : (
               <div className="overflow-x-auto">
@@ -278,29 +278,29 @@ export default function Reports() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Metric icon={IndianRupee} label="Month Revenue" hindi="महीने की आमदनी"
+            <Metric icon={IndianRupee} label="Month Revenue"
               value={inr(monthly.month_revenue)} accent="bg-emerald-50 text-emerald-700"
               testId="monthly-revenue" />
-            <Metric icon={Droplets} label="Jars Delivered" hindi="कुल जार"
+            <Metric icon={Droplets} label="Jars Delivered"
               value={monthly.jars_delivered} accent="bg-sky-50 text-sky-700"
               testId="monthly-jars" />
-            <Metric icon={Users} label="New Customers" hindi="नए ग्राहक"
+            <Metric icon={Users} label="New Customers"
               value={monthly.new_customers} accent="bg-indigo-50 text-indigo-700"
               testId="monthly-new-customers" />
-            <Metric icon={Truck} label="Total Orders" hindi="कुल ऑर्डर"
+            <Metric icon={Truck} label="Total Orders"
               value={monthly.total_orders} accent="bg-amber-50 text-amber-700"
               testId="monthly-orders" />
           </div>
 
           <Card className="p-5 bg-white border-slate-200 rounded-xl">
-            <SectionTitle en="Revenue — last 6 months" hi="पिछले 6 महीने की आमदनी" />
+            <SectionTitle en="Revenue — last 6 months" />
             <div className="h-72" data-testid="monthly-chart">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={monthly.chart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <Tooltip formatter={(v) => inr(v)} />
+                <LineChart data={monthlyChart} margin={BAR_MARGIN}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+                  <XAxis dataKey="month" tick={TICK_STYLE} />
+                  <YAxis tick={TICK_STYLE} />
+                  <Tooltip formatter={tooltipFormatter} />
                   <Line type="monotone" dataKey="revenue" stroke="#0284c7" strokeWidth={3}
                     dot={{ fill: "#0284c7", r: 4 }} activeDot={{ r: 6 }} />
                 </LineChart>

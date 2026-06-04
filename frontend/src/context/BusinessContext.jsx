@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { api } from "../lib/api";
 import { useAuth } from "./AuthContext";
 
@@ -19,7 +19,8 @@ export function BusinessProvider({ children }) {
     try {
       const { data } = await api.get("/business");
       setBusiness(data || false);
-    } catch (e) {
+    } catch (err) {
+      console.warn("[business] refresh failed:", err?.message || err);
       setBusiness(false);
     } finally {
       setBizReady(true);
@@ -37,17 +38,18 @@ export function BusinessProvider({ children }) {
     refresh();
   }, [user, ready, refresh]);
 
-  const save = async (payload) => {
+  const save = useCallback(async (payload) => {
     const { data } = await api.put("/business", payload);
     setBusiness(data);
     return data;
-  };
+  }, []);
 
-  return (
-    <BusinessContext.Provider value={{ business, bizReady, save, refresh }}>
-      {children}
-    </BusinessContext.Provider>
+  const value = useMemo(
+    () => ({ business, bizReady, save, refresh }),
+    [business, bizReady, save, refresh]
   );
+
+  return <BusinessContext.Provider value={value}>{children}</BusinessContext.Provider>;
 }
 
 export function useBusiness() {

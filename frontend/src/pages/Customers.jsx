@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, Phone, MapPin, Share2 } from "lucide-react";
 import { api, inr, formatApiError } from "../lib/api";
@@ -34,14 +34,16 @@ export default function Customers() {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
 
-  const loadAreas = async () => {
+  const loadAreas = useCallback(async () => {
     try {
       const { data } = await api.get("/customers/areas");
       setAllAreas(data);
-    } catch (e) { /* ignore */ }
-  };
+    } catch (err) {
+      console.warn("[customers] failed to load areas:", err?.message || err);
+    }
+  }, []);
 
-  const load = async (query = "", area = "all") => {
+  const load = useCallback(async (query = "", area = "all") => {
     setLoading(true);
     try {
       const params = {};
@@ -49,16 +51,25 @@ export default function Customers() {
       if (area && area !== "all") params.area = area;
       const { data } = await api.get("/customers", { params });
       setRows(data);
+    } catch (err) {
+      console.warn("[customers] failed to load list:", err?.message || err);
+      toast.error(formatApiError(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { load("", "all"); loadAreas(); }, []);
+  // Initial fetch
+  useEffect(() => {
+    load("", "all");
+    loadAreas();
+  }, [load, loadAreas]);
+
+  // Debounced reload when search/area filter changes
   useEffect(() => {
     const t = setTimeout(() => load(q, areaFilter), 300);
     return () => clearTimeout(t);
-  }, [q, areaFilter]);
+  }, [q, areaFilter, load]);
 
   const openNew = () => {
     setEditing(null);

@@ -34,9 +34,8 @@ export default function Signup() {
     setLoading(true);
     try {
       const payload = { ...form, default_price_per_jar: Number(form.default_price_per_jar) || 40 };
-      const { data } = await api.post("/auth/signup", payload);
-      localStorage.setItem("aquaflow_token", data.access_token);
-      // Reload to re-init auth context
+      // Server sets the httpOnly cookie on success. We just need to navigate.
+      await api.post("/auth/signup", payload);
       window.location.href = "/";
     } catch (e) {
       setErr(formatApiError(e));

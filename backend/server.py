@@ -25,10 +25,17 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 app.state.db = db
 
+_raw_origins = os.environ.get("CORS_ORIGINS", "*").strip()
+_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()] or ["*"]
+_use_wildcard = _origins == ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
+    # When wildcard, browsers reject credentialled responses, so we disable creds.
+    # When specific origins are configured, we enable credentials so the
+    # httpOnly auth cookie can be sent cross-origin (e.g. localhost dev).
+    allow_origins=_origins,
+    allow_credentials=not _use_wildcard,
     allow_methods=["*"],
     allow_headers=["*"],
 )

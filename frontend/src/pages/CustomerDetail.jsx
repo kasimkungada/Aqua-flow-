@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Phone, MapPin, Calendar, Download, Share2, Save, BookOpen,
   History, IndianRupee, Droplets, CreditCard, CheckCircle2, FileDown,
 } from "lucide-react";
-import { api, inr, formatApiError, API } from "../lib/api";
+import { api, inr, formatApiError, downloadFile } from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Card } from "../components/ui/card";
@@ -60,7 +60,7 @@ function KhataTab({ customer }) {
   const [savingDay, setSavingDay] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get(`/customers/${customer.id}/khata`, {
@@ -73,9 +73,9 @@ function KhataTab({ customer }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [customer.id, year, month]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [year, month, customer.id]);
+  useEffect(() => { load(); }, [load]);
 
   const monthLabel = useMemo(() => {
     const m = MONTHS.find((x) => x.v === month);
@@ -121,19 +121,10 @@ function KhataTab({ customer }) {
 
   const downloadServerPDF = async () => {
     try {
-      const token = localStorage.getItem("aquaflow_token");
-      const url = `${API}/reports/export/pdf?year=${year}&month=${month}&customer_id=${customer.id}`;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error(await res.text());
-      const blob = await res.blob();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `${customer.name.replace(/\s+/g, "_")}_${year}_${String(month).padStart(2, "0")}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(link.href);
+      const filename = `${customer.name.replace(/\s+/g, "_")}_${year}_${String(month).padStart(2, "0")}.pdf`;
+      await downloadFile(`/reports/export/pdf?year=${year}&month=${month}&customer_id=${customer.id}`, filename);
     } catch (e) {
+      console.warn("[khata] PDF download failed:", e?.message || e);
       toast.error("PDF download failed");
     }
   };
@@ -376,9 +367,14 @@ function OrdersTab({ customer }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    let cancelled = false;
     api.get(`/customers/${customer.id}/orders`)
-      .then((r) => setOrders(r.data))
-      .finally(() => setLoading(false));
+      .then((r) => { if (!cancelled) setOrders(r.data); })
+      .catch((err) => {
+        if (!cancelled) console.warn("[customer] orders load failed:", err?.message || err);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [customer.id]);
 
   if (loading) return <div className="py-10 text-center text-slate-500">Loading…</div>;
@@ -418,9 +414,15 @@ export default function CustomerDetail() {
   const [customer, setCustomer] = useState(null);
 
   useEffect(() => {
+    let cancelled = false;
     api.get(`/customers/${id}`)
-      .then((r) => setCustomer(r.data))
-      .catch(() => nav("/customers"));
+      .then((r) => { if (!cancelled) setCustomer(r.data); })
+      .catch((err) => {
+        if (cancelled) return;
+        console.warn("[customer] load failed:", err?.message || err);
+        nav("/customers");
+      });
+    return () => { cancelled = true; };
   }, [id, nav]);
 
   if (!customer) return <div className="py-20 text-center text-slate-500">Loading…</div>;
